@@ -29,7 +29,7 @@ command -v docker >/dev/null 2>&1 || die "docker is required."
 [ -n "$LLM" ] && [ -z "${MATRIX_SAFE_IMAGE:-}" ] \
   && die "--llm needs MATRIX_SAFE_IMAGE=<tag> (the matrix-safe image to bundle)."
 
-RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty}"
+RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist}"
 STAMP="$(date +%Y%m%d)"
 BUNDLE="plantuml-editor-airgap-${MODE}${LLM:+-llm}-${STAMP}"

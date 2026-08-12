@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 RENDER_PORT="${RENDER_PORT:-8079}"
-RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty}"
+RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"
 RENDER_NAME="${RENDER_NAME:-plantuml-airgap}"
 RENDER_URL="http://127.0.0.1:${RENDER_PORT}"
 WEB="http://localhost:${WEB_PORT:-5180}"

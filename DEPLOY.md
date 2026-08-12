@@ -42,7 +42,7 @@ On a machine **with** network, build/pull, then bundle images to a tarball:
 
 ```bash
 # server mode bundle (include the LLM image too if you use it):
-MODE=server RENDER_IMAGE=plantuml/plantuml-server:jetty \
+MODE=server RENDER_IMAGE=plantuml/plantuml-server:jetty-v1.2026.6 \
   MATRIX_SAFE_IMAGE=matrix-safe:local docker/save-images.sh
 
 # bridge mode bundle:
@@ -147,7 +147,7 @@ separately — it is not part of any image. The override's default agent is
 | Var | Default | Notes |
 |---|---|---|
 | `WEB_PORT` | `8088` | host port for the editor |
-| `RENDER_IMAGE` | `plantuml/plantuml-server:jetty` | server mode; or `yuzutech/kroki` |
+| `RENDER_IMAGE` | `plantuml/plantuml-server:jetty-v1.2026.6` | server mode, pinned; or `yuzutech/kroki` |
 | `RENDER_PROXY_PASS` | `http://render:8080/` | nginx → render (kroki: `http://render:8000`) |
 | `PLANTUML_SERVER` | `http://render:8080` | bridge validator target (kroki: `…:8000/plantuml`) |
 | `MATRIX_SAFE_URL` | `http://matrix-safe:8765` | LLM backend |

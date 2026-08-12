@@ -12,7 +12,7 @@ set -euo pipefail
 
 OUT="${OUT:-plantuml-editor-images.tar}"
 MODE="${MODE:-both}"
-RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty}"  # server mode only
+RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"  # server mode only
 MATRIX_SAFE_IMAGE="${MATRIX_SAFE_IMAGE:-}"                       # set to include the LLM
 
 IMAGES=(plantuml-editor-frontend:local)
