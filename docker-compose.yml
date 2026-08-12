@@ -58,8 +58,8 @@ services:
 
   render:
     profiles: ["render-server"]
-    # plantuml/plantuml-server:jetty (default) or yuzutech/kroki — see .env.example.
-    image: "${RENDER_IMAGE:-plantuml/plantuml-server:jetty}"
+    # Pinned plantuml-server (default) or yuzutech/kroki — see .env.example.
+    image: "${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"
     expose:
       - "8080"
     restart: unless-stopped
