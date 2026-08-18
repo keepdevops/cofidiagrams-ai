@@ -8,10 +8,13 @@ const channel = process.env.PW_CHANNEL ?? 'chrome'; // empty in CI → bundled c
 const browser = await chromium.launch({ ...(channel ? { channel } : {}), headless: true });
 const page = await (await browser.newContext()).newPage();
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-page.on('console', (m) => { if (m.type() === 'error' && !/preview image failed|Mermaid error|Failed to load|ERR_|net::/i.test(m.text())) errors.push(`console.error: ${m.text()}`); });
+const IGNORE = /Failed to load resource|ERR_|net::/i;
+page.on('console', (m) => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(`console.error: ${m.text()}`); });
 
 // No agent backend in CI — stub health so the offline probe doesn't log an error.
+const STUB_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#7aa2f7"/></svg>';
 await page.route('**/api/health', (r) => r.fulfill({ json: { ok: true, agent: 'test.json', matrix_url: 'x' } }));
+await page.route('**/plantuml/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: STUB_SVG }));
 
 await page.goto(URL, { waitUntil: 'networkidle' });
 // give the editor a box-and-arrow diagram to import

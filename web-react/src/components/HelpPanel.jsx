@@ -15,7 +15,7 @@ const ACTIONS = [
   ['Generate ✦', 'Generate a diagram from a text description.'],
   ['Clear', 'Empty the editor (confirms first) or the Convert source.'],
   ['Convert', 'Deterministic format/type conversion — no model needed.'],
-  ['View ↗', 'Open the rendered image in a new browser tab.'],
+  ['View ↗', 'Open the rendered SVG in a new browser tab (preview pane).'],
 ];
 
 const SHORTCUTS = [
@@ -65,8 +65,8 @@ export default function HelpPanel() {
 
       <p className="settings-hint">
         Fix / Generate need the matrix-safe agent (status badge top-right).
-        Live preview always works — it renders via the PlantUML server.
-        Configure both endpoints under ⚙ Settings.
+        Live preview needs the PlantUML renderer; failures show in the preview pane.
+        Configure endpoints under ⚙ Settings.
       </p>
     </div>
   );

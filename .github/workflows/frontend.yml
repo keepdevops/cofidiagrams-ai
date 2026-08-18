@@ -43,6 +43,10 @@ jobs:
             sleep 1
           done
           # Focused tests + the broad click-everything smoke (all now required).
+          node test/proxy.mjs
+          node test/renderResponse.mjs
+          node test/serverRenderer.mjs
+          node test/preview.mjs
           node test/convert.mjs
           node test/designer.mjs
           node test/smoke.mjs

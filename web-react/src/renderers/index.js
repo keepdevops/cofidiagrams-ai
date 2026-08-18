@@ -7,9 +7,9 @@
 // below stays open for it. The contract every renderer honors is:
 //
 //   render(text, { server, format }) -> Promise<{ url?, svg?, error? }>
-//     url   — preview via <img src> (server module)
-//     svg   — inline SVG string (bridge/client modules, later)
-//     error — { message, line? } when the renderer itself rejects the input
+//     svg   — inline SVG string
+//     error — { message, line? } when the renderer rejects the input (may
+//             still include svg for PlantUML's error diagram)
 
 import { serverRenderer } from './serverRenderer.js';
 

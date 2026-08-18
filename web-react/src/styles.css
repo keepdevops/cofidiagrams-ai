@@ -189,6 +189,24 @@ html, body, #root {
 }
 .preview-img { max-width: none; height: auto; display: block; user-select: none; }
 .preview-empty { color: #888; font-size: 13px; }
+.preview-error {
+  max-width: 36em;
+  color: var(--color-error);
+  background: var(--color-panel);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+.preview-view {
+  position: absolute; top: var(--space-2); right: var(--space-2); z-index: 2;
+  background: var(--color-panel-2); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2); font-size: 12px; cursor: pointer;
+}
+.preview-view:hover { border-color: var(--color-accent); }
 
 /* Zoom + pan container (shared by PlantUML image and Mermaid SVG) */
 .zoom-pane {

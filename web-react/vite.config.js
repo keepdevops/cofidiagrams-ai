@@ -1,15 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { plantumlProxy } from './vite.proxy.js';
 
 // Dev server proxies /api -> the local diagram-agent bridge
 // (diagram_agent/server.py, :8770), so the browser talks same-origin and CORS
 // stays out of the way. (matrix-safe itself runs on :8765; the bridge fronts it.)
 const AGENT = process.env.AGENT_URL || 'http://127.0.0.1:8770';
-// Air-gapped preview: when PLANTUML_PROXY is set (see scripts/airgap-dev.sh),
-// proxy same-origin /plantuml -> a LOCAL PlantUML renderer so the browser never
-// reaches the public plantuml.com. plantuml-server serves /svg at its root, so
-// the /plantuml prefix is stripped (mirrors the air-gapped nginx config).
-const PLANTUML_PROXY = process.env.PLANTUML_PROXY;
+// Always proxy /plantuml so preview <img src="/plantuml/svg/…"> is a real SVG,
+// not Vite's SPA index.html. Default target is plantuml.com; airgap-dev.sh sets
+// PLANTUML_PROXY to a local plantuml-server (prefix stripped — see vite.proxy.js).
 
 const proxy = {
   '/api': {
@@ -17,15 +16,11 @@ const proxy = {
     changeOrigin: true,
     configure: (p) => p.on('error', (err) => console.error('[agent proxy]', err.message)),
   },
-};
-if (PLANTUML_PROXY) {
-  proxy['/plantuml'] = {
-    target: PLANTUML_PROXY,
-    changeOrigin: true,
-    rewrite: (path) => path.replace(/^\/plantuml/, ''),
+  '/plantuml': {
+    ...plantumlProxy(),
     configure: (p) => p.on('error', (err) => console.error('[plantuml proxy]', err.message)),
-  };
-}
+  },
+};
 
 export default defineConfig({
   plugins: [react()],
@@ -33,4 +28,5 @@ export default defineConfig({
     port: 5173,
     proxy,
   },
+  preview: { proxy },
 });

@@ -21,12 +21,14 @@ const DEBOUNCE_MS = 400;
 
 export default function MermaidView({ text, onStatus }) {
   const [svg, setSvg] = useState('');
+  const [error, setError] = useState(null);
   const idRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
     if (!text.trim()) {
       setSvg('');
+      setError(null);
       onStatus?.('Empty diagram', 'warn');
       return undefined;
     }
@@ -36,6 +38,7 @@ export default function MermaidView({ text, onStatus }) {
         const id = `mmd-${++idRef.current}`;
         const { svg: out } = await mermaid.render(id, text);
         if (!cancelled) {
+          setError(null);
           setSvg(out);
           onStatus?.('Rendered (mermaid)', 'ok');
         }
@@ -43,6 +46,7 @@ export default function MermaidView({ text, onStatus }) {
         console.error('mermaid render failed:', err);
         if (!cancelled) {
           setSvg('');
+          setError(err?.message || String(err));
           onStatus?.(`Mermaid error: ${err?.message || err}`, 'error');
         }
       }
@@ -75,7 +79,9 @@ export default function MermaidView({ text, onStatus }) {
           ↓ SVG
         </button>
       )}
-      {svg ? (
+      {error && !svg ? (
+        <div className="preview-error">{error}</div>
+      ) : svg ? (
         <ZoomPane resetKey={svg}>
           <div className="mermaid-svg" dangerouslySetInnerHTML={{ __html: svg }} />
         </ZoomPane>

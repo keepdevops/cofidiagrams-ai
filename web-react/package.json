@@ -9,6 +9,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "smoke": "node test/smoke.mjs",
+    "test:proxy": "node test/proxy.mjs",
+    "test:preview": "node test/preview.mjs",
+    "test:render": "node test/renderResponse.mjs && node test/serverRenderer.mjs",
     "test:convert": "node test/convert.mjs",
     "test:designer": "node test/designer.mjs"
   },

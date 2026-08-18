@@ -1,10 +1,10 @@
-// Top-level app: owns diagram text, server/format config, and the agent endpoint.
+// Top-level app: owns diagram text, server config, and the agent endpoint.
 // Persists everything to localStorage and orchestrates editor ↔ preview ↔ swarm.
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Toolbar from './components/Toolbar.jsx';
 import Editor from './components/Editor.jsx';
-import Preview, { imageUrl } from './components/Preview.jsx';
+import Preview from './components/Preview.jsx';
 import SwarmLog from './components/SwarmLog.jsx';
 import ConvertPanel from './components/ConvertPanel.jsx';
 import Split from './components/Split.jsx';
@@ -29,7 +29,6 @@ import { EXAMPLES } from './lib/examples.js';
 const KEYS = {
   text: 'plantuml-editor.text',
   server: 'plantuml-editor.server',
-  format: 'plantuml-editor.format',
 };
 // Same-origin by default so an air-gapped nginx can proxy /plantuml -> the render
 // service (no external host reachable). Override at build time with VITE_PLANTUML_SERVER.
@@ -38,14 +37,12 @@ const DEFAULT_SERVER = import.meta.env.VITE_PLANTUML_SERVER || '/plantuml';
 export default function App() {
   const [text, setText] = useState(() => localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM);
   const [server, setServer] = useState(() => localStorage.getItem(KEYS.server) || DEFAULT_SERVER);
-  const [format, setFormat] = useState(() => localStorage.getItem(KEYS.format) || 'svg');
   const [agentUrl, setAgentUrl] = useState(() => agentBase());
   const [status, setStatusState] = useState({ text: 'Ready', kind: 'info' });
   const [swarmInfo, setSwarmInfo] = useState(undefined); // undefined=checking, null=offline
   const [logOpen, setLogOpen] = useState(false);
   const [view, setView] = useState('editor'); // 'editor' | 'convert' | 'graph' | 'code'
   const [pendingGraphImport, setPendingGraphImport] = useState(false);
-  const encodedRef = useRef('');
 
   // File document state.
   const [fileName, setFileName] = useState('untitled');
@@ -77,7 +74,6 @@ export default function App() {
   // Persist on change.
   useEffect(() => { localStorage.setItem(KEYS.text, text); }, [text]);
   useEffect(() => { localStorage.setItem(KEYS.server, server.replace(/\/+$/, '') || DEFAULT_SERVER); }, [server]);
-  useEffect(() => { localStorage.setItem(KEYS.format, format); }, [format]);
 
   const agent = useAgent({ applyDiagram: onEditText, setStatus });
 
@@ -110,11 +106,6 @@ export default function App() {
   }, [text, onEditText, setStatus]);
 
   const serverBase = (server.replace(/\/+$/, '')) || DEFAULT_SERVER;
-
-  const onViewRender = useCallback(() => {
-    if (!encodedRef.current) { setStatus('Render first', 'warn'); return; }
-    window.open(imageUrl(serverBase, format, encodedRef.current), '_blank', 'noopener');
-  }, [serverBase, format, setStatus]);
 
   // -- file operations -----------------------------------------------------
   const resetDoc = useCallback(() => {
@@ -278,9 +269,6 @@ export default function App() {
             onFix={onFix}
             onGenerate={onGenerate}
             running={agent.running}
-            format={format}
-            onFormat={setFormat}
-            onViewRender={onViewRender}
           />
 
           <SwarmLog
@@ -307,9 +295,7 @@ export default function App() {
                 <Preview
                   text={text}
                   server={serverBase}
-                  format={format}
                   onStatus={setStatus}
-                  onEncoded={(e) => { encodedRef.current = e; }}
                 />
               )}
             </Split>

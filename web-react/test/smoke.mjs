@@ -17,9 +17,8 @@ const browser = await chromium.launch({ ...(channel ? { channel } : {}), headles
 const page = await (await browser.newContext()).newPage();
 
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-// Ignore environmental render failures: in a sandboxed headless browser the
-// external PlantUML server / Mermaid render can't always be reached.
-const IGNORE = /preview image failed|Mermaid error|Failed to load resource|ERR_|net::/i;
+// Network chrome noise only — preview failures must surface in the pane, not be ignored.
+const IGNORE = /Failed to load resource|ERR_|net::/i;
 page.on('console', (m) => {
   if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(`console.error: ${m.text()}`);
 });
@@ -37,9 +36,11 @@ await page.addInitScript(() => {
 
 // Fulfill backend so Fix/Generate/health don't hit the real model.
 const okTranscript = { ok: true, diagram: '@startuml\nA -> B: hi\n@enduml', note: 'stubbed ok', attempts: [{ iteration: 0, ok: true }] };
+const STUB_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#7aa2f7"/></svg>';
 await page.route('**/api/health', (r) => r.fulfill({ json: { ok: true, agent: 'test.json', matrix_url: 'x' } }));
 await page.route('**/api/fix', (r) => r.fulfill({ json: okTranscript }));
 await page.route('**/api/generate', (r) => r.fulfill({ json: okTranscript }));
+await page.route('**/plantuml/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: STUB_SVG }));
 
 try {
   await page.goto(URL, { waitUntil: 'networkidle', timeout: 15000 });
@@ -179,8 +180,11 @@ log('--- Swarm actions / Settings (backend stubbed) ---');
 await select('Example for fix', '.editor-bar label:has-text("Example") select', 'class');
 await click('Fix ✦', '.editor-bar button:has-text("Fix ✦")');
 await click('Generate ✦', '.editor-bar button:has-text("Generate ✦")');
-await click('View ↗', '.editor-bar button:has-text("View ↗")');
-await select('Format select', '.editor-bar label:has-text("Format") select', 'png');
+await page.waitForSelector('.preview-view, .preview-error', { timeout: 8000 });
+if (await page.locator('.preview-img, .preview-error').count() === 0) {
+  errors.push('preview neither rendered nor showed an error');
+}
+await click('View ↗', '.preview-view');
 await click('Settings ⚙', '.settings-pop .popover-trigger');
 await page.waitForTimeout(120);
 if (await page.locator('.settings input').count()) log('  ✓ settings popover open'); else errors.push('settings popover did not open');
