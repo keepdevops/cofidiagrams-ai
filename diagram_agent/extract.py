@@ -8,6 +8,8 @@ from __future__ import annotations
 import logging
 import re
 
+from diagram_agent.activity_braces import repair_activity_braces
+
 logger = logging.getLogger("diagram_agent.extract")
 
 _BLOCK_RE = re.compile(r"@start(\w+)\b.*?@end\1\b", re.IGNORECASE | re.DOTALL)
@@ -94,6 +96,7 @@ def normalize_plantuml(text: str) -> str:
     name refs only) and idempotent, so it is safe to apply on every extraction."""
     if not text:
         return text
+    text = repair_activity_braces(text)  # ':Loop {' ... '}' -> repeat/if/partition
     lines: list[str] = []
     bad_names: set[str] = set()
     for line in text.split("\n"):
