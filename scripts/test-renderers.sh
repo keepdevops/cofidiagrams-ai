@@ -3,6 +3,10 @@
 # preview + validation contract, then tear down. Run locally or in CI so no
 # renderer path silently rots.
 #
+# No quiet breaks: if a stack is already running it is announced, stopped for the
+# tests, and restored afterwards with the same compose files and profiles (also on
+# failure or Ctrl-C). Build and test output is kept in a log and printed on failure.
+#
 #   scripts/test-renderers.sh            # both modes
 #   scripts/test-renderers.sh server     # one mode (server|bridge)
 set -euo pipefail
@@ -15,6 +19,7 @@ WEB="http://localhost:8088"
 ENC_VALID="SoWkIImgAStDuNBCoKnELT2rKt3AJrAmKiZ8v798pKi1oW00"          # Alice -> Bob : hi
 ENC_BROKEN="SoWkIImgAStDuIh9o2nM0AAy_1A5iiISp1I5Wfp4F92KWeE30vT3QbuAa0q0"  # gibberish
 PY="${PYTHON:-python3}"
+LOG="$(mktemp -t test-renderers.XXXXXX)"
 
 pass() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 fail() { printf '  \033[31m✗\033[0m %s\n' "$*"; FAILED=1; }
@@ -41,29 +46,73 @@ smoke() {  # mode-label
   code=$(curl -s -o /dev/null -w '%{http_code}' "$WEB/plantuml/svg/$ENC_BROKEN")
   [ "$code" = "400" ] && pass "broken diagram -> 400" || fail "broken diagram -> $code"
 
-  if RENDER_CONTRACT_SERVER="$WEB/plantuml" "$PY" -m unittest \
-       diagram_agent.renderers.test_contract.ServerValidatorContractTest >/dev/null 2>&1; then
+  local out
+  if out=$(RENDER_CONTRACT_SERVER="$WEB/plantuml" "$PY" -m unittest \
+       diagram_agent.renderers.test_contract.ServerValidatorContractTest 2>&1); then
     pass "validator conformance test"
   else
-    fail "validator conformance test"
+    fail "validator conformance test:"
+    echo "$out" | tail -15 | sed 's/^/    /'
   fi
+}
+
+compose_down() {  # "compose args..."; a failed teardown is reported, not swallowed
+  # shellcheck disable=SC2086
+  docker compose $* down >>"$LOG" 2>&1 || echo "  ! warning: 'docker compose $* down' failed (see $LOG)"
 }
 
 run_mode() {  # mode  "compose args..."
   local mode="$1"; shift
   echo "=== render mode: $mode ==="
+  compose_down "$*"
   # shellcheck disable=SC2086
-  docker compose $* down >/dev/null 2>&1 || true
-  # shellcheck disable=SC2086
-  docker compose $* up -d --build >/dev/null
+  if ! docker compose $* up -d --build >>"$LOG" 2>&1; then
+    fail "docker compose $* up --build failed; last lines of $LOG:"
+    tail -25 "$LOG" | sed 's/^/    /'
+    compose_down "$*"
+    return
+  fi
   smoke "$mode"
-  # shellcheck disable=SC2086
-  docker compose $* down >/dev/null 2>&1 || true
+  compose_down "$*"
   echo
+}
+
+# --- Remember a stack that is already running, so it can be put back. -------
+ORIG_ARGS=""
+detect_running_stack() {
+  local cid files profiles=""
+  cid="$(docker compose ps -q --status running 2>/dev/null | head -1)"
+  [ -n "$cid" ] || return 0
+  files="$(docker inspect "$cid" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}')"
+  for f in ${files//,/ }; do ORIG_ARGS+=" -f $f"; done
+  local svcs; svcs="$(docker compose ps --status running --format '{{.Service}}' 2>/dev/null)"
+  grep -qx render <<<"$svcs" && profiles+=" --profile render-server"
+  grep -qx matrix-safe <<<"$svcs" && profiles+=" --profile llm"
+  ORIG_ARGS+="$profiles"
+  echo "NOTE: a stack is already running (services: $(echo $svcs))."
+  echo "      It will be stopped for these tests and restored afterwards with:"
+  echo "      docker compose$ORIG_ARGS up -d"
+  echo
+}
+
+restore_stack() {
+  [ -n "$ORIG_ARGS" ] || return 0
+  echo "Restoring the stack that was running: docker compose$ORIG_ARGS up -d"
+  # shellcheck disable=SC2086
+  if docker compose $ORIG_ARGS up -d >>"$LOG" 2>&1; then
+    echo "  restored."
+  else
+    echo "  ! RESTORE FAILED — start it again yourself: docker compose$ORIG_ARGS up -d"
+    tail -15 "$LOG" | sed 's/^/    /'
+    exit 1
+  fi
 }
 
 FAILED=0
 TARGET="${1:-both}"
+case "$TARGET" in server|bridge|both) ;; *) echo "usage: $0 [server|bridge|both]" >&2; exit 2;; esac
+detect_running_stack
+trap restore_stack EXIT
 
 if [ "$TARGET" = "server" ] || [ "$TARGET" = "both" ]; then
   run_mode server "--profile render-server"
@@ -72,5 +121,6 @@ if [ "$TARGET" = "bridge" ] || [ "$TARGET" = "both" ]; then
   run_mode bridge "-f docker-compose.yml -f docker-compose.bridge.yml"
 fi
 
+echo "Full log: $LOG"
 [ "$FAILED" = "0" ] && { echo "ALL RENDERER MODES PASSED"; exit 0; } \
                     || { echo "RENDERER MATRIX FAILED"; exit 1; }
