@@ -1,7 +1,8 @@
-// Fix / Convert → "State → Lean 4": UI wiring, warnings, errors, Save .lean.
-//   Stubbed /api/convert by default (CI has no bridge):
+// Fix / Convert → "State → Lean 4": UI wiring, warnings, errors, Save .lean,
+// Check with Lean (✅/❌ per theorem, stale-result notice, checker-down error).
+//   Stubbed /api/convert + /api/lean/check by default (CI has no bridge):
 //     SMOKE_URL=http://localhost:5180/ node test/lean.mjs
-//   Also against the real bridge (Docker stack on :8088):
+//   Also against the real bridge + Lean checker (stack on :8088 with --profile lean):
 //     LEAN_LIVE=1 SMOKE_URL=http://localhost:8088/ node test/lean.mjs
 import { chromium } from 'playwright';
 
@@ -57,11 +58,53 @@ async function convert(page, text) {
     kind: await page.locator('.convert .statusbar').getAttribute('data-kind'),
     out: await page.locator('.convert-col:has(.convert-col-head:has-text("Output")) .cm-content').innerText(),
     head: await page.locator('.convert-col:has(.convert-col-head:has-text("Output")) .convert-col-head').innerText(),
-    warnings: await page.locator('.lean-warnings .agent-log-row').allInnerTexts(),
+    warnings: await page.locator('.lean-results .agent-log-row').allInnerTexts(),
   };
 }
 
-async function scenarios(label, ctx) {
+const BROKEN = '\ntheorem broken : 1 + 1 = 3 := by decide\n';
+const leanRows = (page) => page.locator('.lean-results .agent-log-row').allInnerTexts();
+
+async function runCheck(page) {
+  await page.click('.convert-col-head button:has-text("Check with Lean")');
+  await page.waitForFunction(() => !/Checking with Lean/.test(document.querySelector('.convert .statusbar')?.textContent || ''),
+    null, { timeout: 120000 }).catch((err) => console.error('check never finished:', err.message));
+  await page.waitForTimeout(150);
+  return {
+    status: (await page.locator('.convert .statusbar').innerText()).trim(),
+    kind: await page.locator('.convert .statusbar').getAttribute('data-kind'),
+    rows: await leanRows(page),
+  };
+}
+
+async function checkScenarios(page, setCheckerDown) {
+  const good = await runCheck(page);
+  check(good.kind === 'ok' && /proved all/.test(good.status), `check status: ${good.status}`);
+  check(good.rows.length > 0 && good.rows.every((r) => r.startsWith('✅')), `every theorem ✅: ${good.rows.join(' | ')}`);
+
+  await page.locator('.convert-col:has(.convert-col-head:has-text("Output")) .cm-content').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText(BROKEN);
+  await page.waitForTimeout(150);
+  const stale = await leanRows(page);
+  check(stale.some((r) => /edited since the last check/.test(r)) && !stale.some((r) => r.startsWith('✅')),
+    'editing the output marks the last check stale');
+
+  const bad = await runCheck(page);
+  const brokenRow = bad.rows.find((r) => r.includes('broken'));
+  check(bad.kind === 'error' && /failed/.test(bad.status), `failing check status: ${bad.status}`);
+  check(/^❌ broken \(line \d+\)/.test(brokenRow || ''), `broken theorem ❌ with its line: ${brokenRow}`);
+
+  if (setCheckerDown) {
+    setCheckerDown(true);
+    const down = await runCheck(page);
+    check(down.kind === 'error' && /Lean check failed/.test(down.status) && /profile lean/.test(down.status),
+      `checker down is a loud error: ${down.status}`);
+    setCheckerDown(false);
+  }
+}
+
+async function scenarios(label, ctx, setCheckerDown) {
   console.log(`\n--- ${label} ---`);
   const page = await openPanel(ctx);
   let calls = 0;
@@ -73,6 +116,7 @@ async function scenarios(label, ctx) {
   check(ok.head.includes('Output (Lean 4)') && ok.head.includes('Save .lean') && !ok.head.includes('Open in editor'),
     'output header offers Save .lean instead of Open in editor');
   check(ok.warnings.length === 0, 'no warnings for the ESP32 machine');
+  check(ok.head.includes('Check with Lean'), 'output header offers Check with Lean');
 
   await page.click('.convert-col-head button:has-text("Save .lean")');
   await page.waitForFunction(() => (window.__saved || []).length > 0, null, { timeout: 5000 })
@@ -81,12 +125,16 @@ async function scenarios(label, ctx) {
   check(saved?.[0]?.name === 'esp32-camera.lean', `saved as ${saved?.[0]?.name}`);
   check(saved?.[0]?.text?.includes('namespace ESP32Camera'), 'saved file holds the Lean source');
 
+  await checkScenarios(page, setCheckerDown);
+
   const dead = await convert(page, DEAD_END);
   check(dead.kind === 'warn' && dead.warnings.some((w) => w.includes('no_dead_ends')), `dead end warned: ${dead.warnings.join(' | ')}`);
 
   const nested = await convert(page, NESTED);
   check(nested.kind === 'error' && /line 3/.test(nested.status) && /composite/.test(nested.status), `nested state rejected: ${nested.status}`);
-  check(!nested.head.includes('Save .lean'), 'no Save .lean after a failed export');
+  check(!nested.head.includes('Save .lean') && !nested.head.includes('Check with Lean'),
+    'no Save .lean / Check with Lean after a failed export');
+  check((await leanRows(page)).length === 0, 'old check results cleared after a failed export');
 
   const before = calls;
   const seq = await convert(page, SEQUENCE);
@@ -121,7 +169,24 @@ const initSave = () => {
       ok: true, diagram: LEAN_STUB, note: 'Converted to Lean 4: 3 theorem(s) to check.', error: null, attempts: [],
       warnings: dead ? ['no_dead_ends: no way out of: B'] : [], target } });
   });
-  await scenarios('stubbed bridge', ctx);
+  let checkerDown = false;
+  await ctx.route('**/api/lean/check', async (route) => {
+    if (checkerDown) {
+      return route.fulfill({ status: 502, json: { error: 'Lean checker unreachable at http://lean:8780. Start it with `docker compose --profile lean up -d`' } });
+    }
+    const { source } = route.request().postDataJSON();
+    const lines = source.split('\n');
+    const theorems = lines.flatMap((l, i) => {
+      const m = /^theorem (\S+)/.exec(l);
+      if (!m) return [];
+      const ok = m[1] !== 'broken';
+      return [{ name: m[1], line: i + 1, ok, message: ok ? null : 'Tactic `decide` proved that the proposition\n  1 + 1 = 3\nis false' }];
+    });
+    const ok = theorems.every((t) => t.ok);
+    const messages = theorems.filter((t) => !t.ok).map((t) => ({ line: t.line, col: 30, severity: 'error', message: t.message }));
+    return route.fulfill({ json: { ok, theorems, messages, seconds: 0.1, timed_out: false } });
+  });
+  await scenarios('stubbed bridge', ctx, (v) => { checkerDown = v; });
   await ctx.close();
 }
 

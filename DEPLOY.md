@@ -34,7 +34,8 @@ docker compose --profile render-server up -d
 docker compose -f docker-compose.yml -f docker-compose.bridge.yml up -d --build
 ```
 
-Open http://localhost:8088. Add `--profile llm` to either to enable Fix/Generate.
+Open http://localhost:8088. Add `--profile llm` to either to enable Fix/Generate,
+and `--profile lean` for Check with Lean (see [Lean checker](#lean-checker)).
 
 ## Going offline
 
@@ -95,6 +96,7 @@ scripts/airgap-bundle.sh bridge --build          # build, then bundle (bridge mo
 scripts/airgap-bundle.sh server                  # server mode (images already built)
 MATRIX_SAFE_IMAGE=matrix-safe:local \
   scripts/airgap-bundle.sh bridge --llm          # include the in-container LLM image
+scripts/airgap-bundle.sh bridge --lean           # include the Lean checker image (~1 GB)
 
 # on the air-gapped host:
 tar xzf plantuml-editor-airgap-bridge-*.tar.gz
@@ -103,6 +105,22 @@ plantuml-editor-airgap-bridge-*/run.sh           # docker load + compose up; pri
 
 LLM weights are never baked into an image — transfer the gguf dir separately and
 set `MODEL_DIR` before `run.sh` (see the bundle's own README).
+
+## Lean checker
+
+Optional service `lean` (profile `lean`, `docker/lean.Dockerfile`) behind **Fix /
+Convert → State → Lean 4 → Check with Lean**. The image bakes in a pinned Lean
+toolchain (`LEAN_TOOLCHAIN`, default `leanprover/lean4:v4.36.0`) trimmed to what
+core-Lean files need, so it never downloads anything at runtime and runs on the
+air-gapped `airgap-lan` network. Only the bridge calls it (`LEAN_URL`); without it
+Check with Lean returns a loud `502`.
+
+```bash
+docker compose --profile render-server --profile lean up -d --build
+python3 scripts/lean-smoke.py      # ESP32 proved ✅, broken machine rejected ❌
+```
+
+Offline: `scripts/airgap-bundle.sh <mode> --lean`, or `LEAN=1 docker/save-images.sh`.
 
 ## LLM for Fix / Generate
 
@@ -152,11 +170,15 @@ separately — it is not part of any image. The override's default agent is
 | `PLANTUML_SERVER` | `http://render:8080` | bridge validator target (kroki: `…:8000/plantuml`) |
 | `MATRIX_SAFE_URL` | `http://matrix-safe:8765` | LLM backend |
 | `VITE_MERMAID_SECURITY` | `strict` | frontend build arg; `loose` allows HTML labels/clicks |
+| `LEAN_URL` | `http://lean:8780` | bridge → Lean checker |
+| `LEAN_TOOLCHAIN` | `leanprover/lean4:v4.36.0` | build arg for the `lean` image (pinned) |
+| `LEAN_TIMEOUT` | `120` | seconds per check; a timeout is reported, never a pass |
 
 ## Verify
 
 ```bash
 scripts/test-renderers.sh both     # builds each mode, asserts the render+validate contract
+python3 scripts/lean-smoke.py      # with --profile lean up: Lean export + checker end to end
 ```
 
 CI runs the same matrix (`.github/workflows/renderers.yml`) so no path silently rots.

@@ -18,7 +18,9 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
 - **State → Lean 4** — export a PlantUML state diagram (Fix / Convert tab) as Lean 4
   with theorems Lean checks: every state reachable, no dead ends, and "can always get
   back to" a goal state named by a `' lean-goal: State` comment. No model involved;
-  properties that don't hold come back as warnings. See `diagram_agent/lean/`.
+  properties that don't hold come back as warnings. **Check with Lean** compiles the
+  result in an optional `lean` container (`--profile lean`, pinned Lean 4.36, works
+  offline) and shows ✅/❌ per theorem with line numbers. See `diagram_agent/lean/`.
 - **Graph** and **Code** views — interactive graph editing and code→diagram.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.
@@ -29,6 +31,8 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
 web-react (React/Vite)  ──/api/*──▶  diagram_agent bridge (:8770)  ──▶  matrix-safe LLM (:8765)
         │                                                                (Fix / Generate / Convert)
         └── encode + render ──▶  PlantUML renderer (server container or in-bridge jar)
+
+diagram_agent bridge ──/check──▶  Lean checker (:8780, optional profile `lean`)
 ```
 
 Mermaid renders entirely in the browser (no server). PlantUML preview is rendered
@@ -62,9 +66,11 @@ scripts/start.sh                     # bridge + Vite dev server; see scripts/REA
 |---|---|
 | `scripts/test-renderers.sh [server\|bridge\|both]` | renderer conformance matrix |
 | `python -m unittest discover -s diagram_agent -p 'test_*.py'` | backend unit tests; needs `lean` ([elan](https://github.com/leanprover/elan)) and `RENDER_CONTRACT_SERVER`, or `SKIP_LEAN=1` / `SKIP_RENDER_CONTRACT=1` to skip them on purpose |
-| `cd web-react && npm run smoke` / `test:convert` / `test:designer` / `test:lean` | Playwright UI tests (`LEAN_LIVE=1` runs `test:lean` against the real bridge too) |
+| `cd web-react && npm run smoke` / `test:convert` / `test:designer` / `test:lean` | Playwright UI tests (`LEAN_LIVE=1` runs `test:lean` against the real bridge + Lean checker too) |
+| `python3 scripts/lean-smoke.py` | Lean export + Check with Lean end to end against a running stack with `--profile lean` |
 
-CI runs the renderer matrix + backend units (`.github/workflows/renderers.yml`) and
+CI runs the renderer matrix, backend units and the Lean checker job
+(`.github/workflows/renderers.yml`) and
 the frontend build + UI tests (`.github/workflows/frontend.yml`).
 
 ## Layout

@@ -7,6 +7,7 @@
 #   scripts/airgap-bundle.sh                  # bridge mode (self-contained jar), no LLM
 #   scripts/airgap-bundle.sh server           # external render image (bundled too)
 #   scripts/airgap-bundle.sh bridge --llm     # + in-container matrix-safe (CPU) image
+#   scripts/airgap-bundle.sh bridge --lean    # + Lean checker ("Check with Lean")
 #   scripts/airgap-bundle.sh --build server   # (re)build/pull images before bundling
 #
 # Env: MATRIX_SAFE_IMAGE (LLM image tag to bundle when --llm), RENDER_IMAGE,
@@ -15,13 +16,14 @@ set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_docker-common.sh"
 cd "$ROOT"
 
-MODE="bridge"; LLM=""; DO_BUILD=""
+MODE="bridge"; LLM=""; LEAN=""; DO_BUILD=""
 for a in "$@"; do
   case "$a" in
     server|bridge) MODE="$a" ;;
     --llm)   LLM="1" ;;
+    --lean)  LEAN="1" ;;
     --build) DO_BUILD="1" ;;
-    *) die "unexpected arg '$a' (use: [server|bridge] [--llm] [--build])" ;;
+    *) die "unexpected arg '$a' (use: [server|bridge] [--llm] [--lean] [--build])" ;;
   esac
 done
 
@@ -32,7 +34,7 @@ command -v docker >/dev/null 2>&1 || die "docker is required."
 RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist}"
 STAMP="$(date +%Y%m%d)"
-BUNDLE="plantuml-editor-airgap-${MODE}${LLM:+-llm}-${STAMP}"
+BUNDLE="plantuml-editor-airgap-${MODE}${LLM:+-llm}${LEAN:+-lean}-${STAMP}"
 
 # Compose files for this mode (base → mode override → llm → airgap overlay last).
 COMPOSE=(-f docker-compose.yml)
@@ -43,13 +45,14 @@ COMPOSE+=(-f docker-compose.airgap.yml)
 PROFILES=()
 [ "$MODE" = "server" ] && PROFILES+=(--profile render-server)
 [ -n "$LLM" ]          && PROFILES+=(--profile llm)
+[ -n "$LEAN" ]         && PROFILES+=(--profile lean)
 
 # Note: bash 3.2 (macOS) treats "${arr[@]}" of an empty array as an unbound
 # variable under `set -u`, so PROFILES is expanded with the ${arr[@]+…} guard.
 
 # 1. Optionally build/pull the images on this (connected) host.
 if [ -n "$DO_BUILD" ]; then
-  log "Building images ($MODE${LLM:+ + llm}) ..."
+  log "Building images ($MODE${LLM:+ + llm}${LEAN:+ + lean}) ..."
   docker compose "${COMPOSE[@]}" ${PROFILES[@]+"${PROFILES[@]}"} build
   if [ "$MODE" = "server" ]; then
     log "Pulling render image ($RENDER_IMAGE) ..."
@@ -67,7 +70,7 @@ mkdir -p "$DEST"
 # 2a. Export the images into the bundle (reuses the existing exporter; it fails
 #     loudly if any image is missing locally).
 log "Saving images -> $BUNDLE/images.tar ..."
-OUT="$DEST/images.tar" MODE="$MODE" RENDER_IMAGE="$RENDER_IMAGE" \
+OUT="$DEST/images.tar" MODE="$MODE" RENDER_IMAGE="$RENDER_IMAGE" LEAN="$LEAN" \
   ${MATRIX_SAFE_IMAGE:+MATRIX_SAFE_IMAGE="$MATRIX_SAFE_IMAGE"} \
   docker/save-images.sh
 
@@ -96,7 +99,7 @@ command -v docker >/dev/null 2>&1 || { echo "ERROR: docker not found" >&2; exit 
 echo "[run] Loading images from images.tar (first run only; can take a minute) ..."
 docker load -i images.tar
 
-echo "[run] Starting air-gapped editor (mode: $MODE${LLM:+ + llm}) ..."
+echo "[run] Starting air-gapped editor (mode: $MODE${LLM:+ + llm}${LEAN:+ + lean}) ..."
 docker compose $CF $PF up -d
 
 echo "[run] Waiting for the editor on :\${PORT} ..."
@@ -113,14 +116,14 @@ cat > "$DEST/stop.sh" <<STOP
 #!/usr/bin/env sh
 set -eu
 cd "\$(dirname "\$0")"
-# Include --profile llm so an LLM container started by run.sh is also removed.
-docker compose $CF --profile llm down "\$@"
+# Include the optional profiles so containers started by run.sh are also removed.
+docker compose $CF --profile llm --profile lean down "\$@"
 STOP
 chmod +x "$DEST/run.sh" "$DEST/stop.sh"
 
 # 2d. A short README inside the bundle.
 cat > "$DEST/README.md" <<DOC
-# PlantUML + Mermaid editor — air-gapped bundle ($MODE${LLM:+ + llm})
+# PlantUML + Mermaid editor — air-gapped bundle ($MODE${LLM:+ + llm}${LEAN:+ + lean})
 
 Self-contained offline deployment. Every container runs on an \`internal: true\`
 Docker network: the editor is reachable on the published port, but **no container
@@ -137,7 +140,7 @@ Default URL: http://localhost:$WEB_PORT_DEFAULT/  (override: \`WEB_PORT=9000 ./r
 
 ## Contents
 
-- \`images.tar\` — all container images ($MODE mode$([ -n "$LLM" ] && echo " + LLM")), loaded by run.sh.
+- \`images.tar\` — all container images ($MODE mode$([ -n "$LLM" ] && echo " + LLM")$([ -n "$LEAN" ] && echo " + Lean checker")), loaded by run.sh.
 - \`docker-compose*.yml\` — base + mode overlay + \`airgap\` egress lockdown.
 - \`.env\` — tunables (WEB_PORT, render engine, …).
 
@@ -145,6 +148,7 @@ Default URL: http://localhost:$WEB_PORT_DEFAULT/  (override: \`WEB_PORT=9000 ./r
 
 - **No LLM?** The editor loads and previews fine; **Fix/Generate** return a loud
   \`502\` (never a silent failure).$([ -n "$LLM" ] && printf '\n- **LLM weights are NOT in the image.** Put the gguf weights dir on the host and\n  set `MODEL_DIR` (mounted read-only at `/models`) before `./run.sh`.')
+- **Check with Lean** (Fix / Convert → State → Lean 4) $([ -n "$LEAN" ] && echo "uses the bundled Lean checker; its toolchain is baked into the image." || echo 'returns a loud `502`: this bundle has no Lean checker (rebuild with `--lean`).')
 - Requires Docker Engine + Compose v2 on the offline host. Nothing else.
 DOC
 

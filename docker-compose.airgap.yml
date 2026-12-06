@@ -28,6 +28,9 @@
 #   + AI Fix/Generate (in-container matrix-safe, CPU; mount weights via MODEL_DIR):
 #     … -f docker-compose.container-llm.yml --profile llm
 #
+#   + Check with Lean (toolchain baked into the image; no egress needed):
+#     … --profile lean
+#
 # Without an LLM the editor still loads and previews; Fix/Generate return a loud
 # 502 (never a silent failure). `scripts/airgap-bundle.sh` bakes these flags into
 # a one-command offline bundle.
@@ -46,4 +49,6 @@ services:
   render:
     networks: [airgap-lan]
   matrix-safe:
+    networks: [airgap-lan]
+  lean:
     networks: [airgap-lan]

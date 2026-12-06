@@ -14,15 +14,17 @@ matrix-safe (:8765, local LLM)  ←  diagram-agent bridge (:8770)  ←  web (:51
 
 Thin wrappers over Docker Compose so you don't memorize the `--profile` / `-f` flags.
 `MODE` is `server` (external render container) or `bridge` (jar inside the bridge,
-no external image). `--llm` adds the matrix-safe backend for Fix/Generate.
+no external image). `--llm` adds the matrix-safe backend for Fix/Generate; `--lean`
+adds the Lean checker for Check with Lean.
 
 | Script | What it does |
 |---|---|
-| `scripts/docker-build.sh [server\|bridge\|both]` | Build the images (server mode also pulls the render image). |
-| `scripts/docker-up.sh [server\|bridge] [--llm]` | Launch the stack and wait until it serves on `WEB_PORT`. |
+| `scripts/docker-build.sh [server\|bridge\|both] [--lean]` | Build the images (server mode also pulls the render image). |
+| `scripts/docker-up.sh [server\|bridge] [--llm] [--lean]` | Launch the stack and wait until it serves on `WEB_PORT`. |
 | `scripts/docker-down.sh [server\|bridge] [-v]` | Stop/remove the stack (`-v` also drops volumes). |
 | `scripts/test-renderers.sh [server\|bridge\|both]` | Renderer conformance matrix (build + assert contract). |
-| `scripts/airgap-bundle.sh [server\|bridge] [--llm] [--build]` | Pack images + compose (egress-locked) + run.sh into one portable `dist/*.tar.gz` for an offline host. |
+| `scripts/airgap-bundle.sh [server\|bridge] [--llm] [--lean] [--build]` | Pack images + compose (egress-locked) + run.sh into one portable `dist/*.tar.gz` for an offline host. |
+| `scripts/lean-smoke.py` | End-to-end Lean check against a running stack (ESP32 ✅, broken machine ❌). |
 | `scripts/airgap-dev.sh` | Run the **host** dev stack (`:5180`) air-gapped: a local PlantUML renderer container replaces plantuml.com for preview + validation. |
 
 ```bash

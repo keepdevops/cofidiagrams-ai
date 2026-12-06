@@ -5,7 +5,8 @@
 //    prompts (or the whole prose), expanding the doc in place
 //  - Auto ✦: one-click "convert the whole .md to diagrams + code"
 //  - State → Lean 4: export a state diagram as Lean 4 with checkable theorems
-//    (done by the bridge, no model); warnings list properties that don't hold
+//    (done by the bridge, no model); warnings list properties that don't hold;
+//    Check with Lean compiles it via the lean service and shows ✅/❌ per theorem
 // Deterministic where possible; the model handles generation/AI conversion.
 
 import { useMemo, useRef, useState } from 'react';
@@ -15,9 +16,9 @@ import ConvertBar from './ConvertBar.jsx';
 import { extractBlocks } from '../lib/mdBlocks.js';
 import { convertBlock, detectPlantumlType, plantumlToMermaid } from '../lib/convert.js';
 import { convertPlantumlType } from '../lib/convertType.js';
-import { convert, generate } from '../lib/agentClient.js';
-import { saveTextAs } from '../lib/fileAccess.js';
-import { leanBlockProblem, leanFileName } from '../lib/leanExport.js';
+import { generate } from '../lib/agentClient.js';
+import useLeanExport from '../hooks/useLeanExport.js';
+import LeanResults from './LeanResults.jsx';
 import { findPrompts } from '../lib/docPrompts.js';
 import { runDocGeneration } from '../lib/docGenerate.js';
 import { autoConvertDoc } from '../lib/docAuto.js';
@@ -46,8 +47,6 @@ sequenceDiagram
 export default function ConvertPanel({ onOpenInEditor }) {
   const [src, setSrc] = useState(SAMPLE);
   const [out, setOut] = useState('');
-  const [leanName, setLeanName] = useState(null); // file name when the output is Lean
-  const [warnings, setWarnings] = useState([]);   // Lean properties that don't hold
   const [mode, setMode] = useState('format'); // 'format' | 'type' | 'generate'
   const [targetFmt, setTargetFmt] = useState('plantuml');
   const [targetType, setTargetType] = useState('activity');
@@ -82,44 +81,13 @@ export default function ConvertPanel({ onOpenInEditor }) {
     }
   };
 
-  // Any non-Lean result replaces a Lean one (and its warnings / Save .lean button).
-  const showOut = (text) => { setOut(text); setLeanName(null); setWarnings([]); };
-
-  const runLean = async () => {
-    const problem = leanBlockProblem(block.code, srcFmt);
-    if (problem) { say(problem, 'warn'); return; }
-    setBusy(true);
-    say('Converting the state diagram to Lean 4…', 'info');
-    try {
-      const t = await convert(block.code, 'lean4');
-      if (!t.ok) { showOut(''); say(t.error || t.note || 'Lean export failed', 'error'); return; }
-      setOut(t.diagram);
-      setLeanName(leanFileName(block.code));
-      setWarnings(t.warnings || []);
-      say(t.note, (t.warnings || []).length ? 'warn' : 'ok');
-    } catch (err) {
-      console.error('Lean export failed:', err);
-      showOut('');
-      say(`Lean export error: ${err.message}`, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveLean = async () => {
-    try {
-      const saved = await saveTextAs(out, leanName, 'lean');
-      if (!saved) { say('Save cancelled', 'warn'); return; }
-      say(saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`, 'ok');
-    } catch (err) {
-      console.error('save .lean failed:', err);
-      say(`Save failed: ${err.message}`, 'error');
-    }
-  };
+  // Lean mode state/actions; any non-Lean result clears them (and Save / Check).
+  const lean = useLeanExport({ setOut, setBusy, say });
+  const showOut = (text) => { setOut(text); lean.reset(); };
 
   const runConvert = () => {
     if (!block) { say('No diagram block detected', 'warn'); return; }
-    if (mode === 'lean') { runLean(); return; }
+    if (mode === 'lean') { lean.run(block, srcFmt); return; }
     try {
       if (mode === 'format') {
         showOut(convertBlock(block.code, srcFmt, targetFmt));
@@ -242,11 +210,7 @@ export default function ConvertPanel({ onOpenInEditor }) {
         setTargetType={setTargetType} genType={genType} setGenType={setGenType}
         runGenerate={runGenerate} runConvert={runConvert} runAI={runAI} aiDisabled={aiDisabled} />
 
-      {leanName !== null && warnings.length > 0 && (
-        <div className="convert-progress lean-warnings">
-          {warnings.map((w, i) => <div key={i} className="agent-log-row warn">⚠ {w}</div>)}
-        </div>
-      )}
+      {lean.isLean && <LeanResults warnings={lean.warnings} check={lean.check} text={out} />}
 
       {mode === 'generate' && progress.length > 0 && (
         <div className="convert-progress">
@@ -271,11 +235,15 @@ export default function ConvertPanel({ onOpenInEditor }) {
           </div>
           <div className="convert-col">
             <div className="convert-col-head">
-              {leanName !== null ? 'Output (Lean 4)' : 'Output'}
+              {lean.isLean ? 'Output (Lean 4)' : 'Output'}
               <span className="spacer" />
               <button type="button" className="link" disabled={!out} onClick={() => navigator.clipboard?.writeText(out)}>Copy</button>
-              {leanName !== null ? (
-                <button type="button" className="link" disabled={!out} onClick={saveLean}>Save .lean</button>
+              {lean.isLean ? (
+                <>
+                  <button type="button" className="link" disabled={!out || busy} onClick={() => lean.checkNow(out)}
+                    title="Compile with Lean (needs the lean service: docker compose --profile lean)">Check with Lean</button>
+                  <button type="button" className="link" disabled={!out} onClick={() => lean.save(out)}>Save .lean</button>
+                </>
               ) : (
                 <button type="button" className="link" disabled={!out} onClick={() => onOpenInEditor(out)}>Open in editor →</button>
               )}

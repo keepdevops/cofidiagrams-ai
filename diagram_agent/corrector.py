@@ -42,6 +42,8 @@ class Settings:
     max_tokens: int = int(os.getenv("GEN_MAX_TOKENS", "1024"))
     temperature: float = float(os.getenv("GEN_TEMPERATURE", "0.2"))
     render_timeout: float = float(os.getenv("RENDER_TIMEOUT", "20"))
+    # Lean checker service (diagram_agent/lean/check_service.py; compose profile `lean`).
+    lean_url: str = os.getenv("LEAN_URL", "http://127.0.0.1:8780").rstrip("/")
 
 
 @dataclass

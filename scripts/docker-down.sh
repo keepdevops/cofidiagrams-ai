@@ -20,7 +20,7 @@ done
 
 ARGS="$(compose_args "$MODE")"
 log "Stopping ($MODE) ..."
-# Include the llm profile so an LLM container started earlier is also removed.
+# Include the optional profiles so LLM / Lean containers started earlier are removed.
 # shellcheck disable=SC2086
-docker compose $ARGS --profile llm down $EXTRA
+docker compose $ARGS --profile llm --profile lean down $EXTRA
 log "Stopped."

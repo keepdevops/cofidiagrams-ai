@@ -9,7 +9,8 @@ Convert** drive a local **matrix-safe** model through the diagram-agent bridge.
 
 - **Editor** — text + live preview (PlantUML or Mermaid, auto-detected).
 - **Fix / Convert** — markdown/JSON/YAML → diagram, format conversion, AI fixes,
-  and **State → Lean 4** (state diagram → Lean 4 with checkable theorems; Save .lean).
+  and **State → Lean 4** (state diagram → Lean 4 with checkable theorems; Save .lean,
+  Check with Lean).
 - **Graph** — interactive node/edge editor with auto-layout.
 - **Code** — language + diagram-type selectors, AI code→diagram.
 - **Designer** — shape palette + canvas with grouping/containers, undo/redo, and
@@ -32,10 +33,13 @@ React (CodeMirror6)  ──/api/*──▶  diagram_agent bridge (:8770)  ──
 
 ### Bridge endpoints (non-streaming JSON)
 
-`POST /api/fix`, `POST /api/generate`, `POST /api/convert`, `GET /api/health`
+`POST /api/fix`, `POST /api/generate`, `POST /api/convert`, `POST /api/lean/check`, `GET /api/health`
 — served by `diagram_agent/server.py` (default `:8770`), which fronts matrix-safe.
 `/api/convert` takes `target`: `plantuml` | `mermaid` | `lean4`; replies carry
 `warnings` (for `lean4`, properties of the state machine that don't hold).
+`/api/lean/check {source}` compiles Lean via the `lean` service and returns
+`{ok, theorems: [{name, line, ok, message}], messages, seconds, timed_out}`; it is a
+loud `502` when the service isn't running.
 
 ## Run
 

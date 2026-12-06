@@ -7,13 +7,16 @@
 #                 docker compose --profile render-server pull   # pull render image
 #   bridge mode:  docker compose -f docker-compose.yml -f docker-compose.bridge.yml build
 #
-# Select what to bundle with MODE (server|bridge|both) and the optional LLM image.
+# Select what to bundle with MODE (server|bridge|both), the optional LLM image, and
+# LEAN=1 for the Lean checker (build it first: docker compose --profile lean build lean).
 set -euo pipefail
 
 OUT="${OUT:-plantuml-editor-images.tar}"
 MODE="${MODE:-both}"
 RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"  # server mode only
 MATRIX_SAFE_IMAGE="${MATRIX_SAFE_IMAGE:-}"                       # set to include the LLM
+LEAN="${LEAN:-}"                                                 # 1 = include the Lean checker
+LEAN_IMAGE="${LEAN_IMAGE:-plantuml-editor-lean:local}"
 
 IMAGES=(plantuml-editor-frontend:local)
 
@@ -24,6 +27,11 @@ case "$MODE" in
   *) echo "ERROR: MODE must be server|bridge|both (got '$MODE')" >&2; exit 2 ;;
 esac
 [[ -n "$MATRIX_SAFE_IMAGE" ]] && IMAGES+=("$MATRIX_SAFE_IMAGE")
+case "$LEAN" in
+  1) IMAGES+=("$LEAN_IMAGE") ;;
+  ""|0) ;;
+  *) echo "ERROR: LEAN must be 1 or empty (got '$LEAN')" >&2; exit 2 ;;
+esac
 
 echo "Saving images (MODE=$MODE) -> $OUT"
 for img in "${IMAGES[@]}"; do echo "  - $img"; done

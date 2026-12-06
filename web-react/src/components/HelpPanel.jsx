@@ -15,6 +15,7 @@ const ACTIONS = [
   ['Generate ✦', 'Generate a diagram from a text description.'],
   ['Clear', 'Empty the editor (confirms first) or the Convert source.'],
   ['Convert', 'Deterministic format/type conversion — no model needed.'],
+  ['State → Lean 4', 'Turn a state diagram into Lean 4 with theorems (reachable, no dead ends, recovers to the \' lean-goal: state). Save .lean, or Check with Lean for ✅/❌ per theorem (needs the lean service).'],
   ['View ↗', 'Open the rendered SVG in a new browser tab (preview pane).'],
 ];
 

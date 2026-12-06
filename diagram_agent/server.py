@@ -7,9 +7,13 @@ Stdlib only. Exposes:
                       target: plantuml (default) | mermaid | lean4
                       (lean4: a PlantUML state diagram -> Lean 4 source in `diagram`)
                       format: plantuml | json | yaml | markdown | text (default: detected)
+  POST /api/lean/check {source}            -> {ok, theorems: [{name, line, ok, message}],
+                                               messages, seconds, timed_out}
+                      (compiles Lean via the Lean checker service at LEAN_URL;
+                       502 if it isn't running: `docker compose --profile lean`)
   GET  /api/health                         -> {ok, agent, matrix_url}
 
-Every response from the three POST routes also carries `target` and `warnings`
+Every response from fix / generate / convert also carries `target` and `warnings`
 (non-fatal notes, e.g. Lean properties that don't hold). Unknown targets or
 formats, and missing or mistyped fields, are rejected with 400 before any model call.
 
@@ -25,6 +29,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from diagram_agent.corrector import Corrector, MatrixSafeError, Settings, Transcript
+from diagram_agent.lean.check import LeanCheckerError, check_lean
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("diagram_agent.server")
@@ -52,9 +57,14 @@ def _is_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+_ROUTES = ("/api/fix", "/api/generate", "/api/convert", "/api/lean/check")
+
+
 def _check_body(route: str, body: dict) -> str | None:
     """Validate a POST body against its route's schema; return the problem or None.
     Runs before any model or renderer call, so bad input never costs a round-trip."""
+    if route == "/api/lean/check" and not _is_text(body.get("source")):
+        return "missing 'source' (Lean text)"
     if route in ("/api/fix", "/api/convert") and not _is_text(body.get("text")):
         return "missing 'text'"
     if route == "/api/convert":
@@ -87,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         route = self.path.rstrip("/")
-        if route not in ("/api/fix", "/api/generate", "/api/convert"):
+        if route not in _ROUTES:
             self._send(404, {"error": "not found"})
             return
         body = self._read_json()
@@ -97,6 +107,9 @@ class Handler(BaseHTTPRequestHandler):
         if problem:
             logger.error("Rejected %s: %s", route, problem)
             self._send(400, {"error": problem})
+            return
+        if route == "/api/lean/check":
+            self._lean_check(body["source"])
             return
         try:
             corrector = Corrector(self.settings)
@@ -119,6 +132,13 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # last-resort guard: log loudly, keep serving
             logger.exception("Unhandled error on %s", route)
             self._send(500, {"error": f"internal error: {exc}"})
+
+    def _lean_check(self, source: str) -> None:
+        try:
+            self._send(200, check_lean(source, self.settings.lean_url))
+        except LeanCheckerError as exc:
+            logger.error("Lean check failed: %s", exc)
+            self._send(502, {"error": str(exc)})
 
     # -- helpers -------------------------------------------------------------
 

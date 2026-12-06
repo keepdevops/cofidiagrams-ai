@@ -43,3 +43,20 @@ jobs:
         env:
           SKIP_RENDER_CONTRACT: "1"
         run: python -m unittest discover -s diagram_agent -p 'test_*.py' -v
+
+  lean:
+    # The Lean checker container (profile `lean`): built from the pinned toolchain,
+    # then the ESP32 machine must be proved and a broken one rejected by Lean.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack with the Lean checker
+        run: docker compose --profile render-server --profile lean up -d --build --wait
+      - name: Lean export + Check with Lean, end to end
+        run: python3 scripts/lean-smoke.py
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --profile render-server --profile lean logs --no-color --tail 200
+      - name: Tear down
+        if: always()
+        run: docker compose --profile render-server --profile lean down -v

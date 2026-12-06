@@ -5,6 +5,7 @@
 //   POST /api/generate  {description, type?}  -> same shape
 //   POST /api/convert   {text, target?}       -> same shape + warnings
 //                       (target 'lean4': PlantUML state diagram -> Lean 4 source)
+//   POST /api/lean/check {source}             -> {ok, theorems, messages, seconds, timed_out}
 //   GET  /api/health                          -> {ok, agent, matrix_url}
 //
 // In dev, requests are same-origin: Vite proxies /api -> :8770 (vite.config.js).
@@ -61,3 +62,8 @@ export const generate = (description, type, signal) =>
 // `warnings` lists properties that don't hold; ok=false carries the reason in `error`.
 export const convert = (text, target, signal) =>
   post('/api/convert', { text, target }, signal);
+
+// POST /api/lean/check -> { ok, theorems: [{name, line, ok, message}], messages,
+// seconds, timed_out }. Throws (HTTP 502) when the Lean checker isn't running.
+export const checkLean = (source, signal) =>
+  post('/api/lean/check', { source }, signal);

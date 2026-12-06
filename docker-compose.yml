@@ -3,10 +3,12 @@
 #   Core (always):     frontend (nginx) + bridge (diagram-agent)
 #   Profile render-server: a PlantUML render service (plantuml-server or kroki)
 #   Profile llm:           the matrix-safe LLM backend (Fix / Generate)
+#   Profile lean:          the Lean checker ("Check with Lean" in Fix / Convert)
 #
 # Typical offline start:
 #   docker compose --profile render-server up -d
 #   docker compose --profile render-server --profile llm up -d   # + AI features
+#   docker compose --profile render-server --profile lean up -d  # + Lean checking
 #
 # Engine selection (see .env.example) is via RENDER_IMAGE / RENDER_PROXY_PASS /
 # PLANTUML_SERVER so the same file serves both plantuml-server and kroki.
@@ -49,6 +51,8 @@ services:
       MATRIX_SAFE_URL: "${MATRIX_SAFE_URL:-http://host.docker.internal:8765}"
       # Host's Metal config (llama_cpp_binary -> host llama-server, GPU).
       DIAGRAM_AGENT: "${DIAGRAM_AGENT:-local-coder-14b.json}"
+      # Lean checker (profile `lean`). Without it, Check with Lean answers a loud 502.
+      LEAN_URL: "${LEAN_URL:-http://lean:8780}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
@@ -75,3 +79,20 @@ services:
     volumes:
       - "${MODEL_DIR:-./models}:/models:ro"
     restart: unless-stopped
+
+  lean:
+    profiles: ["lean"]
+    # Pinned Lean 4 toolchain + checker (docker/lean.Dockerfile). No network needed
+    # at runtime; the toolchain is baked into the image.
+    build:
+      context: .
+      dockerfile: docker/lean.Dockerfile
+      args:
+        LEAN_TOOLCHAIN: "${LEAN_TOOLCHAIN:-leanprover/lean4:v4.36.0}"
+    image: plantuml-editor-lean:local
+    expose:
+      - "8780"
+    environment:
+      LEAN_TIMEOUT: "${LEAN_TIMEOUT:-120}"
+    restart: unless-stopped
+    mem_limit: 1g
