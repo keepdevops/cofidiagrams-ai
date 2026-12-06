@@ -18,6 +18,7 @@ from diagram_agent.convert import detect_format, to_plantuml
 from diagram_agent.extract import (
     diagram_from_primed, extract_mermaid, mermaid_looks_valid, normalize_plantuml,
 )
+from diagram_agent.lean import UnsupportedDiagram, state_to_lean
 from diagram_agent.plantuml import ValidationResult
 from diagram_agent.renderers.base import get_validator
 from matrix_client import MatrixSafeClient, MatrixSafeError
@@ -56,6 +57,7 @@ class Transcript:
     diagram: str
     attempts: list[Attempt] = field(default_factory=list)
     note: str | None = None
+    warnings: list[str] = field(default_factory=list)  # non-fatal notes for the UI
 
     @property
     def last_error(self) -> str | None:
@@ -114,6 +116,8 @@ class Corrector:
 
         if target == "mermaid":
             return self._convert_mermaid(text, fmt)
+        if target == "lean4":
+            return self._convert_lean(text)
 
         if fmt == "plantuml":
             diagram = diagram_from_primed(text) or text
@@ -146,6 +150,21 @@ class Corrector:
         result = ValidationResult(ok, None if ok else "no recognizable Mermaid header")
         note = f"Converted {fmt} → Mermaid." if ok else "Produced Mermaid (unverified header)."
         return Transcript(ok, diagram, [Attempt(1, diagram, result)], note)
+
+    def _convert_lean(self, text: str) -> Transcript:
+        """PlantUML state diagram -> Lean 4, deterministic (no model, no renderer).
+        An unsupported diagram is a failed result carrying the line, not an exception,
+        so the UI can point at it; failing properties come back as warnings."""
+        try:
+            r = state_to_lean(text)
+        except UnsupportedDiagram as exc:
+            logger.error("Lean export rejected the diagram: %s", exc)
+            res = ValidationResult(False, str(exc), exc.line or None)
+            return Transcript(False, "", [Attempt(0, "", res)], f"Can't export to Lean: {exc}")
+        proved = r.lean.count("\ntheorem ")
+        note = (f"Converted to Lean 4: {proved} theorem(s) to check"
+                + (f", {len(r.warnings)} warning(s)." if r.warnings else "."))
+        return Transcript(True, r.lean, [Attempt(0, r.lean, ValidationResult(True))], note, r.warnings)
 
     # -- internals -----------------------------------------------------------
 

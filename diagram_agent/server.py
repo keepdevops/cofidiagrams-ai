@@ -4,11 +4,13 @@ Stdlib only. Exposes:
   POST /api/fix       {text}               -> {ok, diagram, note, error, attempts}
   POST /api/generate  {description, type?} -> same shape
   POST /api/convert   {text, target?, format?} -> same shape
-                      target: plantuml (default) | mermaid
+                      target: plantuml (default) | mermaid | lean4
+                      (lean4: a PlantUML state diagram -> Lean 4 source in `diagram`)
                       format: plantuml | json | yaml | markdown | text (default: detected)
   GET  /api/health                         -> {ok, agent, matrix_url}
 
-Every response from the three POST routes also carries `target`. Unknown targets or
+Every response from the three POST routes also carries `target` and `warnings`
+(non-fatal notes, e.g. Lean properties that don't hold). Unknown targets or
 formats, and missing or mistyped fields, are rejected with 400 before any model call.
 
 CORS is open so the static editor (served from another port) can call it.
@@ -33,6 +35,7 @@ _MAX_BODY = 256 * 1024
 def _payload(t: Transcript) -> dict:
     return {
         "ok": t.ok, "diagram": t.diagram, "note": t.note, "error": t.last_error,
+        "warnings": t.warnings,
         "attempts": [
             {"iteration": a.iteration, "ok": a.result.ok,
              "error": a.result.error, "error_line": a.result.error_line}
@@ -41,7 +44,7 @@ def _payload(t: Transcript) -> dict:
     }
 
 
-_TARGETS = ("plantuml", "mermaid")
+_TARGETS = ("plantuml", "mermaid", "lean4")
 _FORMATS = ("plantuml", "json", "yaml", "markdown", "text")
 
 

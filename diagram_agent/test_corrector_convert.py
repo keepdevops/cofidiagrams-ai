@@ -30,5 +30,41 @@ class PlantumlPassthroughTest(unittest.TestCase):
         self.assertTrue(self._convert(valid=True).ok)
 
 
+ESP32 = """@startuml
+title ESP32 camera
+' lean-goal: Broadcasting
+[*] --> Off
+Off --> Connecting : powerOn
+Connecting --> Broadcasting : wifiUp
+Broadcasting --> Connecting : wifiLost
+@enduml"""
+
+
+class LeanTargetTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.c = Corrector(Settings())
+        self.c.validator = _FakeValidator(False)  # must not be consulted for Lean
+
+    def test_state_diagram_to_lean(self) -> None:
+        t = self.c.convert(ESP32, target="lean4")
+        self.assertTrue(t.ok)
+        self.assertIn("namespace ESP32Camera", t.diagram)
+        self.assertIn("theorem recovers", t.diagram)
+        self.assertEqual(t.warnings, [])
+        self.assertIn("theorem", t.note)
+
+    def test_failing_property_is_a_warning_not_an_error(self) -> None:
+        t = self.c.convert("[*] --> A\nA --> B : go", target="lean4")
+        self.assertTrue(t.ok)
+        self.assertTrue(any(w.startswith("no_dead_ends") for w in t.warnings))
+
+    def test_unsupported_reports_line(self) -> None:
+        t = self.c.convert("@startuml\n[*] --> A\nstate A {\n}\n@enduml", target="lean4")
+        self.assertFalse(t.ok)
+        self.assertEqual(t.diagram, "")
+        self.assertIn("composite", t.last_error)
+        self.assertEqual(t.attempts[0].result.error_line, 3)
+
+
 if __name__ == "__main__":
     unittest.main()

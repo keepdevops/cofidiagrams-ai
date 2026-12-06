@@ -94,7 +94,7 @@ export async function openFile() {
   return file ? readFileObject(file, null) : null;
 }
 
-const KNOWN_EXT_RE = /\.(puml|plantuml|mmd|txt|md|markdown|json|svg|png|jpe?g)$/i;
+const KNOWN_EXT_RE = /\.(puml|plantuml|mmd|txt|md|markdown|json|svg|png|jpe?g|lean)$/i;
 
 // User-typed name -> safe file name with the format's extension. Only a known
 // diagram/image extension is replaced, so "v1.2" keeps its dot; path separators
@@ -122,13 +122,9 @@ async function writeHandle(handle, blob) {
   await w.close();
 }
 
-// Save As: serialize, then native picker (handle returned for later Save) or
-// download fallback. Returns { handle, name, ext, format, downloaded } or null if
-// cancelled. `downloaded` is true when the browser has no picker and the file
-// went straight to the Downloads folder, so the caller can say where it went.
-export async function saveFileAs(format, source, server, suggestedName = 'diagram') {
-  const { blob, ext, mime } = await serialize(format, source, server);
-  const name = ensureExt(suggestedName, ext);
+// Native save picker (handle returned for a later Save) or download fallback.
+// Returns { handle, name, downloaded } or null if the picker was cancelled.
+async function saveBlob(blob, name, ext, mime) {
   if (supportsFS) {
     let handle;
     try {
@@ -141,10 +137,26 @@ export async function saveFileAs(format, source, server, suggestedName = 'diagra
       throw err;
     }
     await writeHandle(handle, blob);
-    return { handle, name: handle.name || name, ext, format, downloaded: false };
+    return { handle, name: handle.name || name, downloaded: false };
   }
   download(blob, name);
-  return { handle: null, name, ext, format, downloaded: true };
+  return { handle: null, name, downloaded: true };
+}
+
+// Save As: serialize, then saveBlob. Returns { handle, name, ext, format, downloaded }
+// or null if cancelled. `downloaded` is true when the browser has no picker and the
+// file went straight to the Downloads folder, so the caller can say where it went.
+export async function saveFileAs(format, source, server, suggestedName = 'diagram') {
+  const { blob, ext, mime } = await serialize(format, source, server);
+  const saved = await saveBlob(blob, ensureExt(suggestedName, ext), ext, mime);
+  return saved && { ...saved, ext, format };
+}
+
+// Export plain text that isn't the editor's document (e.g. generated Lean), with
+// no effect on the open file. Returns { name, downloaded } or null if cancelled.
+export async function saveTextAs(text, suggestedName, ext, mime = 'text/plain') {
+  const blob = new Blob([text], { type: mime });
+  return saveBlob(blob, ensureExt(suggestedName, ext), ext, mime);
 }
 
 // Save to an existing handle in the given format (true overwrite, no dialog).

@@ -3,6 +3,8 @@
 // — the bridge no longer streams. Contract:
 //   POST /api/fix       {text}               -> {ok, diagram, note, error, attempts}
 //   POST /api/generate  {description, type?}  -> same shape
+//   POST /api/convert   {text, target?}       -> same shape + warnings
+//                       (target 'lean4': PlantUML state diagram -> Lean 4 source)
 //   GET  /api/health                          -> {ok, agent, matrix_url}
 //
 // In dev, requests are same-origin: Vite proxies /api -> :8770 (vite.config.js).
@@ -54,3 +56,8 @@ export const fix = (text, signal) => post('/api/fix', { text }, signal);
 
 export const generate = (description, type, signal) =>
   post('/api/generate', { description, type }, signal);
+
+// POST /api/convert. For target 'lean4' the reply's `diagram` is Lean 4 source and
+// `warnings` lists properties that don't hold; ok=false carries the reason in `error`.
+export const convert = (text, target, signal) =>
+  post('/api/convert', { text, target }, signal);
