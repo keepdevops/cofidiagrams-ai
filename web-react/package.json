@@ -13,7 +13,8 @@
     "test:preview": "node test/preview.mjs",
     "test:render": "node test/renderResponse.mjs && node test/serverRenderer.mjs",
     "test:convert": "node test/convert.mjs",
-    "test:designer": "node test/designer.mjs"
+    "test:designer": "node test/designer.mjs",
+    "test:saveas": "node test/saveAs.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.6",

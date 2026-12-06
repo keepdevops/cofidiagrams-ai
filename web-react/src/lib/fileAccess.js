@@ -94,8 +94,13 @@ export async function openFile() {
   return file ? readFileObject(file, null) : null;
 }
 
-function ensureExt(name, ext) {
-  const base = name.replace(/\.[^.]+$/, '');
+const KNOWN_EXT_RE = /\.(puml|plantuml|mmd|txt|md|markdown|json|svg|png|jpe?g)$/i;
+
+// User-typed name -> safe file name with the format's extension. Only a known
+// diagram/image extension is replaced, so "v1.2" keeps its dot; path separators
+// and characters filesystems reject are dropped.
+export function ensureExt(name, ext) {
+  const base = String(name || '').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(KNOWN_EXT_RE, '').trim();
   return `${base || 'diagram'}.${ext}`;
 }
 
@@ -107,7 +112,8 @@ function download(blob, name) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Revoking synchronously can cancel the download in Safari; give it time to start.
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 async function writeHandle(handle, blob) {
@@ -117,7 +123,9 @@ async function writeHandle(handle, blob) {
 }
 
 // Save As: serialize, then native picker (handle returned for later Save) or
-// download fallback. Returns { handle, name, ext, format } or null if cancelled.
+// download fallback. Returns { handle, name, ext, format, downloaded } or null if
+// cancelled. `downloaded` is true when the browser has no picker and the file
+// went straight to the Downloads folder, so the caller can say where it went.
 export async function saveFileAs(format, source, server, suggestedName = 'diagram') {
   const { blob, ext, mime } = await serialize(format, source, server);
   const name = ensureExt(suggestedName, ext);
@@ -133,10 +141,10 @@ export async function saveFileAs(format, source, server, suggestedName = 'diagra
       throw err;
     }
     await writeHandle(handle, blob);
-    return { handle, name: handle.name || name, ext, format };
+    return { handle, name: handle.name || name, ext, format, downloaded: false };
   }
   download(blob, name);
-  return { handle: null, name, ext, format };
+  return { handle: null, name, ext, format, downloaded: true };
 }
 
 // Save to an existing handle in the given format (true overwrite, no dialog).

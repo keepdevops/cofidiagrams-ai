@@ -146,17 +146,17 @@ export default function App() {
     }
   }, [dirty, setStatus]);
 
-  const onFileSaveAs = useCallback(async (fmt) => {
+  const onFileSaveAs = useCallback(async (fmt, name = fileName) => {
     if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
     setFileBusy(true);
     try {
-      const saved = await saveFileAs(fmt, text, serverBase, fileName);
-      if (!saved) return; // cancelled
+      const saved = await saveFileAs(fmt, text, serverBase, name);
+      if (!saved) { setStatus('Save cancelled', 'warn'); return; }
       setFileHandle(saved.handle);
       setFileName(saved.name);
       setFileFormat(saved.format);
       setSavedText(text);
-      setStatus(`Saved ${saved.name}`, 'ok');
+      setStatus(saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`, 'ok');
     } catch (err) {
       console.error('save-as failed:', err);
       setStatus(`Save failed: ${err.message}`, 'error');
