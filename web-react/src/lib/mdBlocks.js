@@ -20,7 +20,14 @@ export function detectFormat(code) {
   const text = (code || '').trim();
   if (!text) return 'unknown';
   if (/@start\w+/i.test(text)) return 'plantuml';
-  const firstLine = text.split('\n').find((l) => l.trim())?.trim().toLowerCase() || '';
+  // Skip a Mermaid `---` front-matter block (title, config) and `%%` comments.
+  const lines = text.split('\n');
+  let from = 0;
+  if (lines[0].trim() === '---') {
+    const end = lines.findIndex((l, k) => k > 0 && l.trim() === '---');
+    if (end > 0) from = end + 1;
+  }
+  const firstLine = lines.slice(from).find((l) => l.trim() && !l.trim().startsWith('%%'))?.trim().toLowerCase() || '';
   if (MERMAID_HEADS.some((h) => firstLine.startsWith(h))) return 'mermaid';
   // PlantUML activity/sequence hints.
   if (/(^|\n)\s*(participant|actor|@start|skinparam)\b/i.test(text)) return 'plantuml';

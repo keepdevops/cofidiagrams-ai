@@ -63,7 +63,7 @@ async function click(label, selector, opts = {}) {
 }
 async function select(label, selector, value) {
   try {
-    await page.locator(selector).first().selectOption(value, { timeout: 4000 });
+    await page.locator(selector).filter({ visible: true }).first().selectOption(value, { timeout: 4000 });
     await page.waitForTimeout(150);
     log(`  ✓ select:  ${label} = ${value}`);
   } catch (e) {
@@ -201,7 +201,7 @@ for (const [lbl, sel] of [['Zoom +', '.zoom-controls button:has-text("+")'],
 
 log('--- Split gutter drag ---');
 try {
-  const box = await page.locator('.split-gutter').first().boundingBox();
+  const box = await page.locator('.split-gutter:visible').first().boundingBox();
   await page.mouse.move(box.x + 3, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x - 120, box.y + box.height / 2, { steps: 6 });

@@ -100,8 +100,8 @@ def check_candidate(original: str, candidate: str) -> tuple[list[str], list[str]
         if kind not in _DEFINITIONS:
             continue
         if name not in new_defs:
-            notes.append(f"The fix removed definition `{name}`: check the machine still matches the diagram.")
+            notes.append(f"The fix removed definition `{name}`: check the file still means what you intended.")
         elif _norm(new_defs[name][1]) != _norm(text):
-            notes.append(f"The fix changed definition `{name}`: the machine may no longer be the one "
-                         "the diagram describes. Check it.")
+            notes.append(f"The fix changed definition `{name}`: check it still means what you "
+                         "intended (for an export, that it matches the diagram).")
     return problems, notes

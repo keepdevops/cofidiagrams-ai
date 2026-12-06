@@ -34,6 +34,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import select
+import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from diagram_agent.corrector import Corrector, MatrixSafeError, Settings, Transcript
@@ -123,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             corrector = Corrector(self.settings)
             if route == "/api/lean/fix":
-                self._send(200, corrector.lean_fix(body["source"]))
+                self._send(200, corrector.lean_fix(body["source"], should_stop=self._client_gone))
                 return
             target = "plantuml"
             if route == "/api/fix":
@@ -178,7 +180,24 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return parsed
 
+    def _client_gone(self) -> bool:
+        """True once the caller closed its connection (Cancel in the UI: nginx then
+        closes ours). A readable socket with nothing to read means EOF."""
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            return bool(readable) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except OSError as exc:
+            logger.warning("client connection check failed (treating it as gone): %s", exc)
+            return True
+
     def _send(self, status: int, payload: dict | None) -> None:
+        try:
+            self._write(status, payload)
+        except (BrokenPipeError, ConnectionResetError) as exc:
+            # The caller cancelled or timed out; nobody is left to read the reply.
+            logger.warning("%s: client went away before the %d reply (%s)", self.path, status, exc)
+
+    def _write(self, status: int, payload: dict | None) -> None:
         data = b"" if payload is None else json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Access-Control-Allow-Origin", "*")

@@ -145,3 +145,22 @@ class SorryIsNotProvedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CancelAndLabelsTest(unittest.TestCase):
+    def test_cancel_stops_before_the_next_model_call(self) -> None:
+        ask = Script(BROKEN)  # one answer; a second call would fail the test
+        calls = iter([False, True])
+        r = fix_lean(BROKEN, ask, Checker(), max_iters=4, should_stop=lambda: next(calls))
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["cancelled"])
+        self.assertEqual(r["source"], BROKEN)
+        self.assertEqual(len(ask.prompts), 1)
+
+    def test_failed_fix_notes_are_about_the_draft(self) -> None:
+        moved = BROKEN.replace("def init : State := .a", "def init : State := (.a : State)")
+        r = fix_lean(BROKEN, Script(moved), Checker(), max_iters=1)
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["warnings"])
+        self.assertTrue(all(w.startswith("Closest draft (not applied):") for w in r["warnings"]), r["warnings"])
+        self.assertFalse(any("diagram describes" in w for w in r["warnings"]))

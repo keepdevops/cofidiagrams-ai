@@ -82,12 +82,12 @@ async function saveAsLean(page, name) {
   await page.fill('.menu-saveas-name', name);
   await page.selectOption('.menu-saveas select', 'lean');
   await page.click('.menu-saveas button:has-text("Save As")');
-  await page.waitForFunction(() => /Lean|\.lean/.test(document.querySelector('.statusbar')?.textContent || ''), null, { timeout: 30000 })
+  await page.waitForFunction(() => /Lean|\.lean/.test(document.querySelector('.editor-status')?.textContent || ''), null, { timeout: 30000 })
     .catch((err) => console.error('save never reported:', err.message));
   await page.waitForTimeout(500);
   return {
-    status: (await page.locator('.statusbar').innerText()).trim(),
-    kind: await page.locator('.statusbar').getAttribute('data-kind'),
+    status: (await page.locator('.editor-status').innerText()).trim(),
+    kind: await page.locator('.editor-status').getAttribute('data-kind'),
     saved: await page.evaluate(() => window.__saved),
     filename: (await page.locator('.filename').innerText()).trim(),
   };
@@ -131,6 +131,18 @@ async function scenarios(label, ctx, counts) {
   await setEditor(page, FLOWCHART);
   const refused = await saveAsLean(page, 'flow');
   check(refused.kind === 'error' && /Lean ✦/.test(refused.status), `flowchart Save As Lean gives directions: ${refused.status}`);
+  // A Mermaid title block (front matter) is still a diagram.
+  const titled = await leanButton(page, '---\ntitle: ESP32 camera\n---\nstateDiagram-v2\n  [*] --> Off\n  Off --> Up : powerOn\n  Up --> Off : crash');
+  check(titled.head.includes('Output (Lean 4)') && /namespace \w+/.test(titled.out), `Mermaid with a title block → Lean: ${titled.status.text}`);
+
+  // Fix / Convert keeps its work across a trip to another tab.
+  const lean0 = titled.out;
+  await page.click('.seg button:has-text("Editor")');
+  await page.click('.seg button:has-text("Fix / Convert")');
+  await page.waitForTimeout(300);
+  const after = await page.locator('.convert-col:has(.convert-col-head:has-text("Output")) .cm-content').innerText();
+  const head = await page.locator('.convert-col:has(.convert-col-head:has-text("Output")) .convert-col-head').innerText();
+  check(after === lean0 && head.includes('Output (Lean 4)'), 'Lean output survives switching tabs');
   await page.close();
 }
 

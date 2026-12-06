@@ -154,6 +154,14 @@ export default function App() {
         }}
       />
 
+      {/* Fix / Convert stays mounted (hidden when not shown), so its source, Lean
+          output, check and fix results survive a trip to another tab. */}
+      <div style={{ display: view === 'convert' ? 'contents' : 'none' }}>
+        <ConvertPanel
+          onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded converted diagram', 'ok'); }}
+          leanRequest={leanRequest} onLeanTaken={() => setLeanRequest(null)}
+        />
+      </div>
       {view === 'graph' ? (
         <Suspense fallback={<div className="preview-empty" style={{ padding: 24 }}>Loading graph editor…</div>}>
           <GraphView
@@ -179,12 +187,7 @@ export default function App() {
             onOpenInGraph={(t) => { onEditText(t); setPendingGraphImport(true); setView('graph'); }}
           />
         </Suspense>
-      ) : view === 'convert' ? (
-        <ConvertPanel
-          onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded converted diagram', 'ok'); }}
-          leanRequest={leanRequest} onLeanTaken={() => setLeanRequest(null)}
-        />
-      ) : (
+      ) : view === 'convert' ? null : (
         <>
           <EditorBar
             onExample={onExample}
@@ -225,7 +228,7 @@ export default function App() {
             </Split>
           </main>
 
-          <footer className="statusbar" data-kind={status.kind}>{status.text}</footer>
+          <footer className="statusbar editor-status" data-kind={status.kind}>{status.text}</footer>
         </>
       )}
     </div>

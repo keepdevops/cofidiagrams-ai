@@ -24,7 +24,11 @@ export default function useLeanFix({ setOut, setBusy, say, checkNow }) {
     say('Fixing with the model and the Lean checker… (each try is a whole-file rewrite; can take minutes)', 'info');
     try {
       const r = await fixLean(source, ctrl.current.signal);
-      const tries = (r.attempts || []).map((a) => `Try ${a.iteration}: ${a.ok ? 'Lean accepts it' : (a.rejected ? 'rejected: ' : '') + (a.errors || []).slice(0, 3).join('; ')}`);
+      // One short line per failed try (the status already says when one succeeded);
+      // Lean's multi-line errors are cut to their first line.
+      const short = (e) => { const t = String(e).split('\n')[0]; return t.length > 140 ? `${t.slice(0, 140)}…` : t; };
+      const tries = (r.attempts || []).filter((a) => !a.ok)
+        .map((a) => `Try ${a.iteration}: ${a.rejected ? 'rejected: ' : ''}${(a.errors || []).slice(0, 2).map(short).join('; ')}`);
       setLog([...(r.warnings || []), ...tries]);
       if (r.ok) {
         setOut(r.source);

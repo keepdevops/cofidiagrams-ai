@@ -181,7 +181,7 @@ class Corrector:
         return Transcript(True, r.lean, [Attempt(0, r.lean, ValidationResult(True))], note, r.warnings,
                           [f.as_dict() for f in r.fixes])
 
-    def lean_fix(self, source: str) -> dict:
+    def lean_fix(self, source: str, should_stop=lambda: False) -> dict:
         """Model + Lean checker loop for a Lean file (lean/fix_loop.py). Raises
         MatrixSafeError / LeanCheckerError when a service is down (502)."""
         if not source or not source.strip():
@@ -190,7 +190,7 @@ class Corrector:
         def ask(prompt: str) -> str | None:
             return extract_lean(self.client.generate(self.s.agent, prompt, temperature=self.s.temperature,
                                                      max_tokens=self.s.lean_max_tokens))
-        return fix_lean(source, ask, lambda src: check_lean(src, self.s.lean_url), self.s.max_iters)
+        return fix_lean(source, ask, lambda src: check_lean(src, self.s.lean_url), self.s.max_iters, should_stop)
 
     # -- internals -----------------------------------------------------------
 

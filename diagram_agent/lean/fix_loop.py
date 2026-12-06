@@ -48,7 +48,9 @@ def error_lines(result: dict) -> list[str]:
 
 
 def fix_lean(source: str, ask: Callable[[str], "str | None"], check: Callable[[str], dict],
-             max_iters: int) -> dict:
+             max_iters: int, should_stop: Callable[[], bool] = lambda: False) -> dict:
+    """`should_stop` is asked before each model call: True (the user cancelled)
+    ends the loop early with the original file, so no model time is wasted."""
     first = check(source)
     if accepted(first):
         return {"ok": True, "source": source, "candidate": None, "attempts": [], "warnings": [],
@@ -57,6 +59,11 @@ def fix_lean(source: str, ask: Callable[[str], "str | None"], check: Callable[[s
     attempts: list[dict] = []
     candidate, warnings = None, []
     for i in range(1, max_iters + 1):
+        if should_stop():
+            logger.warning("lean fix stopped before attempt %d: the client went away", i)
+            return {"ok": False, "source": source, "candidate": candidate, "attempts": attempts,
+                    "warnings": [], "cancelled": True,
+                    "note": "Lean fix cancelled; your file is unchanged."}
         draft = ask(prompts.lean_fix_prompt(current, errors))
         if draft is None:
             logger.error("lean fix attempt %d: model returned no Lean code", i)
@@ -77,6 +84,7 @@ def fix_lean(source: str, ask: Callable[[str], "str | None"], check: Callable[[s
                     "note": f"Fixed after {i} model call(s): Lean accepts the file and proves every theorem."}
         errors = error_lines(result)
         logger.error("lean fix attempt %d still failing: %s", i, errors[:2])
+    warnings = [f"Closest draft (not applied): {w}" for w in warnings]
     return {"ok": False, "source": source, "candidate": candidate, "attempts": attempts, "warnings": warnings,
             "note": f"Lean fix: not fixed after {len(attempts)} attempt(s); your file is unchanged. "
                     "The remaining errors are listed; fix them by hand or try again."}

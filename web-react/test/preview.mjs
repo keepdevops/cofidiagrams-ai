@@ -44,7 +44,7 @@ await run('SVG 200 → diagram', (r) => r.fulfill({
   await page.locator('.preview-img').waitFor({ timeout: 4000 });
   if (await page.locator('.preview-error').count()) throw new Error('error panel on good SVG');
   if (await page.locator('.preview-empty').count()) throw new Error('empty placeholder on good SVG');
-  const status = await page.locator('.statusbar').innerText();
+  const status = await page.locator('.editor-status').innerText();
   if (!/Rendered/i.test(status)) throw new Error(`status: ${status}`);
 });
 
@@ -58,7 +58,7 @@ await run('SVG 400 → error diagram + status', (r) => r.fulfill({
   body: SVG,
 }), async (page) => {
   await page.locator('.preview-img').waitFor({ timeout: 4000 });
-  const status = await page.locator('.statusbar').innerText();
+  const status = await page.locator('.editor-status').innerText();
   if (!/Syntax Error\?/.test(status) || !/line 3/.test(status)) {
     throw new Error(`status missing plantuml error: ${status}`);
   }
