@@ -8,6 +8,7 @@
 2. Without `Restarting --> Broadcasting` Lean must reject the edited file (❌) with
    a line number: the theorem is re-stated as if it still held, to prove that Lean
    (not Python) is what catches it.
+3. Your own `' property:` lines are proved too (and "never" is not vacuous).
 Exits non-zero on any failure, including an unreachable stack or checker.
 """
 from __future__ import annotations
@@ -67,6 +68,20 @@ failed = [t for t in bad.get("theorems", []) if t["ok"] is False]
 check(bad.get("ok") is False and any(t["name"] == "recovers" for t in failed),
       "without Restarting --> Broadcasting Lean rejects: "
       + ", ".join(f"{t['name']} (line {t['line']})" for t in failed))
+
+MINE = ESP32.replace("@enduml", "' property: from Broadcasting never Off\n"
+                     "' property: Off ignores wifiLost\n@enduml")
+conv = post("/api/convert", {"text": MINE, "target": "lean4"})
+mine = post("/api/lean/check", {"source": conv.get("diagram", "")})
+names = {t["name"]: t["ok"] for t in mine.get("theorems", [])}
+check(mine.get("ok") is True and names.get("from_broadcasting_never_off") is True
+      and names.get("off_ignores_wifiLost") is True, f"your properties are proved: {names}")
+lean = conv.get("diagram", "")
+wrong = lean.replace("  | .broadcasting, .wifiLost => some .connecting\n", "  | .broadcasting, .wifiLost => some .off\n")
+bad = post("/api/lean/check", {"source": wrong})
+failed = {t["name"] for t in bad.get("theorems", []) if t["ok"] is False}
+check(wrong != lean and "from_broadcasting_never_off" in failed,
+      f"with Broadcasting --wifiLost--> Off Lean rejects: {sorted(failed)}")
 
 if failures:
     sys.exit(f"\n{failures} check(s) failed")

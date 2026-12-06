@@ -7,9 +7,10 @@ import { useState } from 'react';
 import { checkLean, convert } from '../lib/agentClient.js';
 import { saveTextAs } from '../lib/fileAccess.js';
 import { leanBlockProblem, leanFileName } from '../lib/leanExport.js';
+import { validFixes } from '../lib/leanFixes.js';
 
 function checkSummary(r) {
-  const thms = r.theorems || [];
+  const thms = (r.theorems || []).filter((t) => !t.helper || t.ok !== true); // lemmas aren't properties
   const failed = thms.filter((t) => t.ok === false).length;
   const secs = r.seconds != null ? ` (${r.seconds}s)` : '';
   if (r.timed_out) return { text: `Lean timed out${secs}; no verdict`, kind: 'error' };
@@ -21,11 +22,13 @@ function checkSummary(r) {
 export default function useLeanExport({ setOut, setBusy, say }) {
   const [leanName, setLeanName] = useState(null); // file name; null = output isn't Lean
   const [warnings, setWarnings] = useState([]);   // properties that don't hold (from Python)
+  const [fixes, setFixes] = useState([]);         // suggested fixes for those warnings
   const [check, setCheck] = useState(null);       // last checker reply + the text it checked
 
-  const reset = () => { setLeanName(null); setWarnings([]); setCheck(null); };
+  const reset = () => { setLeanName(null); setWarnings([]); setFixes([]); setCheck(null); };
 
-  const run = async (block, srcFmt) => {
+  // `label` prefixes the status (e.g. which fix was just applied).
+  const run = async (block, srcFmt, label = '') => {
     const problem = leanBlockProblem(block.code, srcFmt);
     if (problem) { say(problem, 'warn'); return; }
     setBusy(true);
@@ -36,8 +39,9 @@ export default function useLeanExport({ setOut, setBusy, say }) {
       setOut(t.diagram);
       setLeanName(leanFileName(block.code));
       setWarnings(t.warnings || []);
+      setFixes(validFixes(t.fixes));
       setCheck(null);
-      say(t.note, (t.warnings || []).length ? 'warn' : 'ok');
+      say(label ? `${label} ${t.note}` : t.note, (t.warnings || []).length ? 'warn' : 'ok');
     } catch (err) {
       console.error('Lean export failed:', err);
       setOut('');
@@ -76,5 +80,5 @@ export default function useLeanExport({ setOut, setBusy, say }) {
     }
   };
 
-  return { leanName, warnings, check, isLean: leanName !== null, reset, run, save, checkNow };
+  return { leanName, warnings, fixes, check, isLean: leanName !== null, reset, run, save, checkNow };
 }

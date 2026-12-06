@@ -12,6 +12,8 @@ import re
 import urllib.error
 import urllib.request
 
+from diagram_agent.lean.emit_user_props import HELPER_NAMES
+
 logger = logging.getLogger("diagram_agent.lean.check")
 
 _THEOREM_RE = re.compile(r"^theorem\s+(\S+)")
@@ -22,7 +24,8 @@ class LeanCheckerError(RuntimeError):
 
 
 def theorem_results(source: str, messages: list[dict], timed_out: bool) -> list[dict]:
-    """[{name, line, ok, message}] for every top-level `theorem`. An error belongs to
+    """[{name, line, ok, message, helper}] for every top-level `theorem`; helper marks the
+    supporting lemmas emitted for `never` properties (not a property themselves). An error belongs to
     a theorem when it falls between the theorem's line and the next top-level line.
     ok is None when Lean timed out (no verdict, not a pass)."""
     lines = source.split("\n")
@@ -37,7 +40,8 @@ def theorem_results(source: str, messages: list[dict], timed_out: bool) -> list[
         errs = [e for e in messages if e.get("severity") == "error" and start <= e.get("line", 0) < end]
         ok = None if timed_out else not errs
         out.append({"name": m.group(1), "line": start, "ok": ok,
-                    "message": errs[0]["message"] if errs else None})
+                    "message": errs[0]["message"] if errs else None,
+                    "helper": m.group(1) in HELPER_NAMES})
     return out
 
 

@@ -60,7 +60,7 @@ def succ (s : State) : List State :=
 /-- The states a sequence of events can lead to from `s`. -/
 def runPath : State → List Event → List State
   | s, [] => [s]
-  | s, e :: es => (stepList s e).foldr (fun t acc => runPath t es ++ acc) []
+  | s, e :: es => (stepList s e).flatMap (fun t => runPath t es)
 
 /-- A path of events from `init` to each state, found by cofidiagrams
 (`[]` where there is none). Lean replays each one in `all_reachable`. -/

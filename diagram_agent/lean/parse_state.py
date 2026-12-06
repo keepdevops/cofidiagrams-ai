@@ -24,6 +24,7 @@ _STATE_RE = re.compile(r'^state\s+("[^"]+"|[\w.]+)')
 _DESCRIPTION_RE = re.compile(r'^("[^"]+"|[\w.]+)\s*:')
 _STEREOTYPE_RE = re.compile(r"<<\s*(\w+)\s*>>")
 _GOAL_RE = re.compile(r"^'\s*lean-goal\s*:\s*(.+?)\s*$", re.IGNORECASE)
+_PROPERTY_RE = re.compile(r"^'\s*property\s*:\s*(.*?)\s*$", re.IGNORECASE)
 _GUARD_RE = re.compile(r"\[([^\]]*)\]")
 _IGNORED_PREFIXES = ("skinparam ", "hide ", "show ", "scale ", "caption ", "header ",
                      "footer ", "left to right direction", "top to bottom direction",
@@ -69,6 +70,9 @@ class _Parser:
             goal = _GOAL_RE.match(line)
             if goal:
                 self.m.goal = _unquote(goal.group(1))
+            prop = _PROPERTY_RE.match(line)
+            if prop:  # interpreted by user_props.py, which reports bad ones with this line
+                self.m.property_lines.append((n, prop.group(1)))
             return
         if "[H" in line:
             raise UnsupportedDiagram(n, "history states ([H]) aren't supported in the Lean export")

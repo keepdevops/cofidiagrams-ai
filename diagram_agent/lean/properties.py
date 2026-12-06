@@ -83,7 +83,7 @@ class Witnesses:
     path_to_goal: dict[str, list[str]] | None   # reachable state -> events to the goal
 
 
-def _paths_from(m: StateMachine, start: str) -> dict[str, list[str]]:
+def paths_from(m: StateMachine, start: str) -> dict[str, list[str]]:
     """BFS over transitions: shortest event path from `start` to each reachable state."""
     paths: dict[str, list[str]] = {start: []}
     frontier = [start]
@@ -99,12 +99,12 @@ def _paths_from(m: StateMachine, start: str) -> dict[str, list[str]]:
 
 
 def find_witnesses(m: StateMachine) -> Witnesses:
-    from_init = _paths_from(m, m.initial)
+    from_init = paths_from(m, m.initial)
     to_goal = None
     if m.goal:
         to_goal = {}
         for s in from_init:
-            path = _paths_from(m, s).get(m.goal)
+            path = paths_from(m, s).get(m.goal)
             if path is not None:
                 to_goal[s] = path
     return Witnesses(from_init, list(from_init), to_goal)

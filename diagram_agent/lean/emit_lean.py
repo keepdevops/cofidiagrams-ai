@@ -13,7 +13,9 @@ from __future__ import annotations
 import re
 
 from diagram_agent.lean.model import FINAL, StateMachine
+from diagram_agent.lean.emit_user_props import user_property_block
 from diagram_agent.lean.properties import Property, Witnesses
+from diagram_agent.lean.user_props import UserProperty
 
 _KEYWORDS = frozenset(
     "def theorem lemma where if then else match with fun let in do return end namespace "
@@ -108,7 +110,7 @@ def succ (s : State) : List State :=
 /-- The states a sequence of events can lead to from `s`. -/
 def runPath : State → List Event → List State
   | s, [] => [s]
-  | s, e :: es => (stepList s e).foldr (fun t acc => runPath t es ++ acc) []
+  | s, e :: es => (stepList s e).flatMap (fun t => runPath t es)
 """
 
 _STEP_LIST_DET = "  match step s e with\n  | some t => [t]\n  | none => []"
@@ -179,7 +181,8 @@ def _property_block(props: list[Property], sid: dict[str, str], goal: str | None
     return out
 
 
-def emit_lean(m: StateMachine, props: list[Property], wit: Witnesses) -> str:
+def emit_lean(m: StateMachine, props: list[Property], wit: Witnesses,
+              user_props: list[UserProperty] | None = None) -> str:
     warnings = m.warnings
     has_final = any(t.dst == FINAL for t in m.transitions)
     states = m.states + ([FINAL] if has_final else [])
@@ -209,5 +212,7 @@ def emit_lean(m: StateMachine, props: list[Property], wit: Witnesses) -> str:
     lines += ["", _HELPERS.format(step_list=_STEP_LIST_DET if det else _STEP_LIST_NONDET)]
     lines += _witness_block(states, sid, eid, wit, m.goal)
     lines += _property_block(props, sid, m.goal)
+    taken = {"reachable_closed", *(p.name for p in props)}
+    lines += user_property_block(user_props or [], sid, eid, det, taken)
     lines += [f"end {ns}", ""]
     return "\n".join(lines)

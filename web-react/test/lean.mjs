@@ -1,5 +1,6 @@
 // Fix / Convert → "State → Lean 4": UI wiring, warnings, errors, Save .lean,
-// Check with Lean (✅/❌ per theorem, stale-result notice, checker-down error).
+// Check with Lean (✅/❌ per theorem, stale-result notice, checker-down error),
+// suggested fixes (bad event name refused, fix applied to the source, re-checked).
 //   Stubbed /api/convert + /api/lean/check by default (CI has no bridge):
 //     SMOKE_URL=http://localhost:5180/ node test/lean.mjs
 //   Also against the real bridge + Lean checker (stack on :8088 with --profile lean):
@@ -104,6 +105,33 @@ async function checkScenarios(page, setCheckerDown) {
   }
 }
 
+const sourceText = (page) => page.locator('.convert-col:has(.convert-col-head:has-text("Source")) .cm-content').innerText();
+const statusOf = async (page) => ({
+  text: (await page.locator('.convert .statusbar').innerText()).trim(),
+  kind: await page.locator('.convert .statusbar').getAttribute('data-kind'),
+});
+
+async function fixScenario(page) {
+  const fix = page.locator('.lean-fix:has-text("Let B stop")');
+  check(await fix.count() === 1, 'dead end offers a "Let B stop" fix');
+  const before = await sourceText(page);
+  await fix.locator('input').fill('bad name');
+  await fix.locator('button:has-text("Apply")').click();
+  const refused = await statusOf(page);
+  check(refused.kind === 'warn' && /won't work/.test(refused.text) && (await sourceText(page)) === before,
+    `bad event name refused, source untouched: ${refused.text}`);
+
+  await fix.locator('input').fill('halt');
+  await fix.locator('button:has-text("Apply")').click();
+  await page.waitForFunction(() => /^Applied:/.test(document.querySelector('.convert .statusbar')?.textContent || ''),
+    null, { timeout: 15000 }).catch((err) => console.error('fix never applied:', err.message));
+  await page.waitForTimeout(200);
+  const after = await statusOf(page);
+  check((await sourceText(page)).includes('B --> [*] : halt'), 'fix written into the Source pane');
+  check(after.kind === 'ok' && /Re-checked/.test(after.text), `re-exported after the fix: ${after.text}`);
+  check((await leanRows(page)).length === 0, 'warning gone after the fix');
+}
+
 async function scenarios(label, ctx, setCheckerDown) {
   console.log(`\n--- ${label} ---`);
   const page = await openPanel(ctx);
@@ -129,6 +157,7 @@ async function scenarios(label, ctx, setCheckerDown) {
 
   const dead = await convert(page, DEAD_END);
   check(dead.kind === 'warn' && dead.warnings.some((w) => w.includes('no_dead_ends')), `dead end warned: ${dead.warnings.join(' | ')}`);
+  await fixScenario(page);
 
   const nested = await convert(page, NESTED);
   check(nested.kind === 'error' && /line 3/.test(nested.status) && /composite/.test(nested.status), `nested state rejected: ${nested.status}`);
@@ -164,10 +193,13 @@ const initSave = () => {
       return route.fulfill({ json: { ok: false, diagram: '', note: "Can't export to Lean: line 3: composite (nested) states aren't supported",
         error: "line 3: composite (nested) states aren't supported in the Lean export", attempts: [], warnings: [], target } });
     }
-    const dead = text.includes('A --> B : go');
+    const dead = text.includes('A --> B : go') && !text.includes('B --> [*]');
+    const warning = 'no_dead_ends: no way out of: B';
+    const fixes = dead ? [{ warning, title: 'Let B stop: B --> [*] : ⟨event⟩', needs_event: true,
+      default_event: 'stop', diagram: text.replace('@enduml', 'B --> [*] : ⟨event⟩\n@enduml') }] : [];
     return route.fulfill({ json: {
       ok: true, diagram: LEAN_STUB, note: 'Converted to Lean 4: 3 theorem(s) to check.', error: null, attempts: [],
-      warnings: dead ? ['no_dead_ends: no way out of: B'] : [], target } });
+      warnings: dead ? [warning] : [], fixes, target } });
   });
   let checkerDown = false;
   await ctx.route('**/api/lean/check', async (route) => {
@@ -195,6 +227,20 @@ if (LIVE) {
   const ctx = await browser.newContext();
   await ctx.addInitScript(initSave);
   await scenarios(`live bridge at ${URL}`, ctx);
+
+  console.log('\n--- your properties (live) ---');
+  const page = await openPanel(ctx);
+  const mine = await convert(page, ESP32.replace('@enduml',
+    "' property: from Broadcasting never Off\n' property: never Restarting\n@enduml"));
+  check(/2 of your properties/.test(mine.status), `status counts your properties: ${mine.status}`);
+  check(mine.warnings.some((w) => /never Restarting/.test(w) && /powerOn, wifiUp, streamInterrupted/.test(w)),
+    `failing property warned with its counterexample: ${mine.warnings.join(' | ')}`);
+  const res = await runCheck(page);
+  check(res.kind === 'ok', `check status: ${res.status}`);
+  check(res.rows.some((r) => r.startsWith('✅ from_broadcasting_never_off')), 'your never-property proved ✅');
+  check(res.rows.some((r) => /supporting lemma/.test(r)) && !res.rows.some((r) => /^✅ (stays|avoids|mem_all)/.test(r)),
+    `helper lemmas folded into one row: ${res.rows.join(' | ')}`);
+  await page.close();
   await ctx.close();
 } else {
   console.log('\nNOTE: live-bridge part NOT run (set LEAN_LIVE=1 with the Docker stack up to run it).');

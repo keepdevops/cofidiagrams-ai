@@ -17,8 +17,14 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   containers, undo/redo, then Apply to the editor as PlantUML or Mermaid.
 - **State → Lean 4** — export a PlantUML state diagram (Fix / Convert tab) as Lean 4
   with theorems Lean checks: every state reachable, no dead ends, and "can always get
-  back to" a goal state named by a `' lean-goal: State` comment. No model involved;
-  properties that don't hold come back as warnings. **Check with Lean** compiles the
+  back to" a goal state named by a `' lean-goal: State` comment, plus your own
+  `' property: …` lines (`never S`, `from A never S`, `from A can reach S`,
+  `can always reach S`, `A on E goes to S`, `A ignores E`; see
+  `diagram_agent/lean/user_props.py`). "Never" is proved for every possible run, by
+  induction. No model involved; properties that don't hold come back as warnings
+  with a counterexample and **suggested fixes** (add a way back, remove the arrow that
+  breaks it, …; `diagram_agent/lean/fixes.py`). Apply one and the source is edited and
+  every property re-checked; arrows you add ask you to name the event. **Check with Lean** compiles the
   result in an optional `lean` container (`--profile lean`, pinned Lean 4.36, works
   offline) and shows ✅/❌ per theorem with line numbers. See `diagram_agent/lean/`.
 - **Graph** and **Code** views — interactive graph editing and code→diagram.

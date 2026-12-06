@@ -62,6 +62,16 @@ class ConvertValidationTest(unittest.TestCase):
         self.assertEqual(body["target"], "lean4")
         self.assertIn("inductive State", body["diagram"])
         self.assertEqual(body["warnings"], [])
+        self.assertEqual(body["fixes"], [])
+
+    def test_lean4_fixes(self) -> None:
+        status, body = self._post("/api/convert", {
+            "text": "[*] --> A\nA --> B : go\n' lean-goal: A", "target": "lean4"})
+        self.assertEqual(status, 200)
+        fixes = body["fixes"]
+        self.assertTrue(fixes)
+        self.assertTrue(all(f["warning"] in body["warnings"] for f in fixes))
+        self.assertTrue(any(f["needs_event"] and "⟨event⟩" in f["diagram"] for f in fixes))
 
     def test_missing_text_is_400(self) -> None:
         status, _ = self._post("/api/convert", {"target": "plantuml"})

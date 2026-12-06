@@ -4,6 +4,8 @@
     result.lean        # Lean 4 source (core only), always compiles
     result.warnings    # parser notes + properties that don't hold, for the UI
     result.properties  # [Property(name, holds, detail)]
+    result.user_properties  # your `' property: …` lines, checked (user_props.py)
+    result.fixes       # suggested fixes for the failing ones (fixes.py), never applied here
 
 Raises UnsupportedDiagram (a ValueError) for diagrams it can't represent.
 """
@@ -12,9 +14,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from diagram_agent.lean.emit_lean import emit_lean
+from diagram_agent.lean.fixes import Fix, suggest_fixes
 from diagram_agent.lean.model import StateMachine, UnsupportedDiagram
 from diagram_agent.lean.parse_state import parse_state_diagram
 from diagram_agent.lean.properties import Property, check_properties, find_witnesses
+from diagram_agent.lean.user_props import UserProperty, check_user_properties
 
 
 @dataclass(frozen=True)
@@ -23,14 +27,19 @@ class LeanResult:
     warnings: list[str]
     properties: list[Property]
     machine: StateMachine
+    user_properties: list[UserProperty]
+    fixes: list[Fix]
 
 
 def state_to_lean(text: str) -> LeanResult:
     machine = parse_state_diagram(text)
     props = check_properties(machine)
-    lean = emit_lean(machine, props, find_witnesses(machine))  # may append naming warnings to machine.warnings
-    warnings = list(machine.warnings) + [f"{p.name}: {p.detail}" for p in props if not p.holds]
-    return LeanResult(lean, warnings, props, machine)
+    mine = check_user_properties(machine)
+    lean = emit_lean(machine, props, find_witnesses(machine), mine)  # may append naming warnings
+    failing = [(f"{p.name}: {p.detail}", p) for p in props if not p.holds]
+    failing += [(f"property (line {p.line}) '{p.text}' does not hold: {p.detail}", p) for p in mine if not p.holds]
+    warnings = list(machine.warnings) + [w for w, _ in failing]
+    return LeanResult(lean, warnings, props, machine, mine, suggest_fixes(text, machine, failing))
 
 
-__all__ = ["LeanResult", "Property", "UnsupportedDiagram", "state_to_lean"]
+__all__ = ["LeanResult", "Property", "UnsupportedDiagram", "UserProperty", "state_to_lean"]

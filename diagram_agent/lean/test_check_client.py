@@ -35,6 +35,11 @@ class TheoremResultsTest(unittest.TestCase):
         self.assertEqual([(t["name"], t["line"], t["ok"]) for t in res],
                          [("a", 4, True), ("b", 6, False), ("d", 8, True)])
         self.assertIn("false", res[1]["message"])
+        self.assertFalse(any(t["helper"] for t in res))
+
+    def test_helper_lemmas_are_marked(self) -> None:
+        res = theorem_results("theorem stays : True := trivial\ntheorem never_off : True := trivial\n", [], False)
+        self.assertEqual([t["helper"] for t in res], [True, False])
 
     def test_timeout_leaves_theorems_unknown(self) -> None:
         res = theorem_results(SRC, [], timed_out=True)

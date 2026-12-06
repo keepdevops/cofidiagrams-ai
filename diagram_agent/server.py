@@ -13,8 +13,10 @@ Stdlib only. Exposes:
                        502 if it isn't running: `docker compose --profile lean`)
   GET  /api/health                         -> {ok, agent, matrix_url}
 
-Every response from fix / generate / convert also carries `target` and `warnings`
-(non-fatal notes, e.g. Lean properties that don't hold). Unknown targets or
+Every response from fix / generate / convert also carries `target`, `warnings`
+(non-fatal notes, e.g. Lean properties that don't hold) and `fixes` (lean4 only:
+[{warning, title, diagram, needs_event, default_event}], suggested edits the user
+may apply; `diagram` holds "⟨event⟩" where the user must name an event). Unknown targets or
 formats, and missing or mistyped fields, are rejected with 400 before any model call.
 
 CORS is open so the static editor (served from another port) can call it.
@@ -41,6 +43,7 @@ def _payload(t: Transcript) -> dict:
     return {
         "ok": t.ok, "diagram": t.diagram, "note": t.note, "error": t.last_error,
         "warnings": t.warnings,
+        "fixes": t.fixes,
         "attempts": [
             {"iteration": a.iteration, "ok": a.result.ok,
              "error": a.result.error, "error_line": a.result.error_line}

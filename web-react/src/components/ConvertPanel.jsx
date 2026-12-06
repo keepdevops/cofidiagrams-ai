@@ -19,6 +19,7 @@ import { convertPlantumlType } from '../lib/convertType.js';
 import { generate } from '../lib/agentClient.js';
 import useLeanExport from '../hooks/useLeanExport.js';
 import LeanResults from './LeanResults.jsx';
+import { fixedDiagram, replaceBlock } from '../lib/leanFixes.js';
 import { findPrompts } from '../lib/docPrompts.js';
 import { runDocGeneration } from '../lib/docGenerate.js';
 import { autoConvertDoc } from '../lib/docAuto.js';
@@ -84,6 +85,17 @@ export default function ConvertPanel({ onOpenInEditor }) {
   // Lean mode state/actions; any non-Lean result clears them (and Save / Check).
   const lean = useLeanExport({ setOut, setBusy, say });
   const showOut = (text) => { setOut(text); lean.reset(); };
+
+  // A suggested fix edits the Source pane, then exports again so every property is re-checked.
+  const applyFix = (fix, event) => {
+    const fixed = fixedDiagram(fix, event);
+    if (fixed.problem) { say(fixed.problem, 'warn'); return; }
+    const placed = replaceBlock(src, block.code, fixed.code);
+    if (placed.problem) { say(placed.problem, 'error'); return; }
+    setSrc(placed.src);
+    const done = fix.needs_event ? fix.title.replace('⟨event⟩', event.trim()) : fix.title;
+    lean.run({ ...block, code: fixed.code }, srcFmt, `Applied: ${done}. Re-checked:`);
+  };
 
   const runConvert = () => {
     if (!block) { say('No diagram block detected', 'warn'); return; }
@@ -210,7 +222,8 @@ export default function ConvertPanel({ onOpenInEditor }) {
         setTargetType={setTargetType} genType={genType} setGenType={setGenType}
         runGenerate={runGenerate} runConvert={runConvert} runAI={runAI} aiDisabled={aiDisabled} />
 
-      {lean.isLean && <LeanResults warnings={lean.warnings} check={lean.check} text={out} />}
+      {lean.isLean && <LeanResults warnings={lean.warnings} fixes={lean.fixes} check={lean.check} text={out}
+        busy={busy} onApplyFix={applyFix} />}
 
       {mode === 'generate' && progress.length > 0 && (
         <div className="convert-progress">

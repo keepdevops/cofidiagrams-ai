@@ -275,6 +275,15 @@ html, body, #root {
 .agent-log-row.warn { color: var(--color-warn); }
 .agent-log-row.err { color: var(--color-error); }
 
+/* Suggested fixes under a Lean warning (Fix / Convert → State → Lean 4). */
+.lean-fix { display: flex; align-items: center; gap: var(--space-2); padding-left: var(--space-4); color: var(--color-muted); }
+.lean-fix-title { font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; }
+.lean-fix-event {
+  width: 10em; padding: 0 var(--space-1); font-family: var(--font-mono);
+  color: var(--color-text); background: var(--color-panel-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+}
+
 .spinner {
   width: 10px; height: 10px; border-radius: 50%;
   border: 2px solid var(--color-border); border-top-color: var(--color-accent);
@@ -317,10 +326,10 @@ html, body, #root {
   padding: var(--space-1) var(--space-3); font-size: 12px; color: var(--color-muted);
   background: var(--color-panel); border-bottom: 1px solid var(--color-border);
 }
-.convert-col-head .link {
+.convert-col-head .link, .lean-fix .link {
   background: none; border: none; color: var(--color-accent); cursor: pointer; font-size: 12px;
 }
-.convert-col-head .link:disabled { color: var(--color-muted); cursor: not-allowed; }
+.convert-col-head .link:disabled, .lean-fix .link:disabled { color: var(--color-muted); cursor: not-allowed; }
 .convert-edit { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 
 @media (max-width: 720px) {

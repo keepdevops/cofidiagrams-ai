@@ -70,6 +70,10 @@ Connecting --> Connecting : wifiTimeout
 Broadcasting --> Connecting : wifiLost
 Broadcasting --> Restarting : streamInterrupted
 Restarting --> Broadcasting : streamRestarted
+' Fix / Convert → State → Lean 4 proves these (and flags any that don't hold):
+' lean-goal: Broadcasting
+' property: from Broadcasting never Off
+' property: Off ignores wifiLost
 @enduml`,
 
   er: `@startuml

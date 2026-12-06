@@ -19,6 +19,7 @@ from diagram_agent.extract import (
     diagram_from_primed, extract_mermaid, mermaid_looks_valid, normalize_plantuml,
 )
 from diagram_agent.lean import UnsupportedDiagram, state_to_lean
+from diagram_agent.lean.emit_user_props import HELPER_NAMES
 from diagram_agent.plantuml import ValidationResult
 from diagram_agent.renderers.base import get_validator
 from matrix_client import MatrixSafeClient, MatrixSafeError
@@ -60,6 +61,7 @@ class Transcript:
     attempts: list[Attempt] = field(default_factory=list)
     note: str | None = None
     warnings: list[str] = field(default_factory=list)  # non-fatal notes for the UI
+    fixes: list[dict] = field(default_factory=list)    # lean4: suggested fixes (lean/fixes.py)
 
     @property
     def last_error(self) -> str | None:
@@ -163,10 +165,13 @@ class Corrector:
             logger.error("Lean export rejected the diagram: %s", exc)
             res = ValidationResult(False, str(exc), exc.line or None)
             return Transcript(False, "", [Attempt(0, "", res)], f"Can't export to Lean: {exc}")
-        proved = r.lean.count("\ntheorem ")
+        proved = r.lean.count("\ntheorem ") - sum(f"\ntheorem {h} " in r.lean for h in HELPER_NAMES)
+        mine = len(r.user_properties)
         note = (f"Converted to Lean 4: {proved} theorem(s) to check"
+                + (f" ({mine} of your properties read)" if mine else "")
                 + (f", {len(r.warnings)} warning(s)." if r.warnings else "."))
-        return Transcript(True, r.lean, [Attempt(0, r.lean, ValidationResult(True))], note, r.warnings)
+        return Transcript(True, r.lean, [Attempt(0, r.lean, ValidationResult(True))], note, r.warnings,
+                          [f.as_dict() for f in r.fixes])
 
     # -- internals -----------------------------------------------------------
 

@@ -30,6 +30,15 @@ if SKIP_LEAN:
     print("WARNING: SKIP_LEAN=1 — generated Lean is NOT being compiled.", file=sys.stderr)
 
 
+def _compile(source: str) -> tuple[bool, str]:
+    """Compile `source` as a standalone file: (exit status 0, Lean's output)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "Machine.lean"
+        path.write_text(source)
+        r = subprocess.run([_LEAN, str(path)], capture_output=True, text=True, timeout=300)
+    return r.returncode == 0, r.stdout + r.stderr
+
+
 def _ring(n: int) -> str:
     body = "\n".join(f"S{i} --> S{(i + 1) % n} : next\nS{i} --> S0 : reset" for i in range(n))
     return f"[*] --> S0\n{body}\n' lean-goal: S0"
@@ -44,6 +53,7 @@ CASES = {
     "total_step": "[*] --> A\nA --> A : tick",
     "done_clash": "[*] --> done\ndone --> [*] : finish",
     "ring_100_states": _ring(100),
+    "ring_100_never": _ring(100) + "\nQ --> S0 : x\n' property: never Q\n' property: from S3 never Q",
 }
 
 

@@ -38,6 +38,7 @@ class StateMachine:
     finals: list[str] = field(default_factory=list)        # states with a `S --> [*]` transition
     title: str | None = None
     goal: str | None = None                                # from a `' lean-goal: S` comment
+    property_lines: list[tuple[int, str]] = field(default_factory=list)  # `' property: …` (line, text)
     warnings: list[str] = field(default_factory=list)
 
     def add_state(self, name: str) -> None:
