@@ -73,6 +73,19 @@ class ConvertValidationTest(unittest.TestCase):
         self.assertTrue(all(f["warning"] in body["warnings"] for f in fixes))
         self.assertTrue(any(f["needs_event"] and "⟨event⟩" in f["diagram"] for f in fixes))
 
+    def test_state_target_refuses_non_activity_before_the_model(self) -> None:
+        status, body = self._post("/api/convert", {
+            "text": "@startuml\nAlice -> Bob : hi\n@enduml", "target": "state"})
+        self.assertEqual(status, 400)
+        self.assertIn("activity", body["error"])
+
+    def test_state_target_passes_a_state_diagram_through(self) -> None:
+        text = "[*] --> A\nA --> B : go\nB --> A : back"
+        status, body = self._post("/api/convert", {"text": text, "target": "state"})
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["diagram"], text)
+
     def test_missing_text_is_400(self) -> None:
         status, _ = self._post("/api/convert", {"target": "plantuml"})
         self.assertEqual(status, 400)

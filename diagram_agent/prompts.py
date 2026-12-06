@@ -142,3 +142,52 @@ def mermaid_prompt(text: str, fmt: str | None = None) -> str:
 # model's completion before extracting, so the fence is complete.
 PRIMED_PREFIX = "```plantuml\n@startuml\n"
 MERMAID_PRIMED_PREFIX = "```mermaid\n"
+
+
+# --- Activity diagram -> state diagram (for the Lean export) ----------------------
+
+_STATE_RULES = (
+    "Rules for the state diagram (a checker rejects anything else):\n"
+    "- States are the situations the system is in or waits in, named in CamelCase "
+    "without spaces, e.g. Connecting, Broadcasting. A flowchart action usually becomes "
+    "a state (doing it) or an event (it finished or happened).\n"
+    "- Every arrow is `Source --> Target : event` with ONE camelCase event name saying "
+    "what happened, e.g. `Connecting --> Broadcasting : wifiUp`. No guards, no `/ action`.\n"
+    "- Exactly one `[*] --> FirstState`. Use `State --> [*] : event` only where the "
+    "flowchart really stops.\n"
+    "- An if/else becomes one arrow per outcome, each with a different event. A loop "
+    "becomes arrows back to an earlier state.\n"
+    "- Flat only: no `state X { ... }` nesting, no `--` regions, no notes, no "
+    "<<choice>>/<<fork>>, no history [H].\n"
+    "- Add one comment line `' lean-goal: State` naming the normal operating state the "
+    "system must always be able to get back to.\n"
+    "- Keep the `title` if the flowchart has one.\n"
+)
+
+_STATE_EXAMPLE = (
+    "Example. Flowchart:\n```plantuml\n@startuml\nstart\n:Boot;\n:Join network;\n"
+    "repeat\n  :Serve requests;\n  if (network lost?) then (yes)\n    :Rejoin network;\n"
+    "  endif\nrepeat while (on?)\n@enduml\n```\nState diagram:\n```plantuml\n@startuml\n"
+    "' lean-goal: Serving\n[*] --> Booting\nBooting --> Joining : booted\n"
+    "Joining --> Serving : joined\nServing --> Joining : networkLost\n@enduml\n```\n"
+)
+
+
+def activity_state_prompt(activity: str) -> str:
+    return _chatml_open(
+        "Rewrite this PlantUML activity diagram (a flowchart) as a PlantUML state "
+        "diagram of the same system, so its behaviour can be checked formally.\n"
+        f"{_STATE_RULES}\n{_STATE_EXAMPLE}\n"
+        f"Flowchart to rewrite:\n```plantuml\n{activity.strip()}\n```",
+        "@startuml",
+    )
+
+
+def state_retry_prompt(activity: str, candidate: str, error: str) -> str:
+    return _chatml_open(
+        "You rewrote a PlantUML activity diagram as a state diagram, but the checker "
+        f"rejected it: {error}\nFix that problem and follow the rules.\n{_STATE_RULES}\n"
+        f"Flowchart:\n```plantuml\n{activity.strip()}\n```\n"
+        f"Rejected state diagram:\n```plantuml\n{candidate.strip()}\n```",
+        "@startuml",
+    )

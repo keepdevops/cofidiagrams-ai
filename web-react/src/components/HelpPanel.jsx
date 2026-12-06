@@ -15,6 +15,7 @@ const ACTIONS = [
   ['Generate ✦', 'Generate a diagram from a text description.'],
   ['Clear', 'Empty the editor (confirms first) or the Convert source.'],
   ['Convert', 'Deterministic format/type conversion — no model needed.'],
+  ['Activity → State (AI)', 'The model redraws a flowchart as a state diagram the Lean export accepts. Review it (notes list what to check), then Export to Lean → adds it after the flowchart and converts it.'],
   ['State → Lean 4', 'Turn a state diagram into Lean 4 with theorems (reachable, no dead ends, recovers to the \' lean-goal: state). Add your own with comments like \' property: from Broadcasting never Off (also: never S, from A can reach S, can always reach S, A on E goes to S, A ignores E). Properties that fail show a counterexample and suggested fixes: Apply edits the source and re-checks. Save .lean, or Check with Lean for ✅/❌ per theorem (needs the lean service).'],
   ['View ↗', 'Open the rendered SVG in a new browser tab (preview pane).'],
 ];

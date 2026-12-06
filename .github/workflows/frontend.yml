@@ -50,6 +50,7 @@ jobs:
           node test/convert.mjs
           node test/designer.mjs
           node test/lean.mjs
+          node test/stateDraft.mjs
           node test/saveAs.mjs
           node test/smoke.mjs
           kill $SERVER 2>/dev/null || true

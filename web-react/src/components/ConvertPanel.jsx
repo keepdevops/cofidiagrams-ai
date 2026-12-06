@@ -19,7 +19,8 @@ import { convertPlantumlType } from '../lib/convertType.js';
 import { generate } from '../lib/agentClient.js';
 import useLeanExport from '../hooks/useLeanExport.js';
 import LeanResults from './LeanResults.jsx';
-import { fixedDiagram, replaceBlock } from '../lib/leanFixes.js';
+import { fixedDiagram, insertAfterBlock, replaceBlock } from '../lib/leanFixes.js';
+import useStateDraft from '../hooks/useStateDraft.js';
 import { findPrompts } from '../lib/docPrompts.js';
 import { runDocGeneration } from '../lib/docGenerate.js';
 import { autoConvertDoc } from '../lib/docAuto.js';
@@ -48,7 +49,7 @@ sequenceDiagram
 export default function ConvertPanel({ onOpenInEditor }) {
   const [src, setSrc] = useState(SAMPLE);
   const [out, setOut] = useState('');
-  const [mode, setMode] = useState('format'); // 'format' | 'type' | 'generate'
+  const [mode, setMode] = useState('format'); // 'format' | 'type' | 'generate' | 'state' | 'lean'
   const [targetFmt, setTargetFmt] = useState('plantuml');
   const [targetType, setTargetType] = useState('activity');
   const [genType, setGenType] = useState('auto');   // diagram-type hint for generate
@@ -84,7 +85,19 @@ export default function ConvertPanel({ onOpenInEditor }) {
 
   // Lean mode state/actions; any non-Lean result clears them (and Save / Check).
   const lean = useLeanExport({ setOut, setBusy, say });
-  const showOut = (text) => { setOut(text); lean.reset(); };
+  const draft = useStateDraft({ setOut, setBusy, say });
+  const showOut = (text) => { setOut(text); lean.reset(); draft.reset(); };
+
+  // Put an accepted state draft after the flowchart (nothing overwritten), select it, export it.
+  const exportDraft = () => {
+    const placed = insertAfterBlock(src, block.code, block.fenced, out);
+    if (placed.problem) { say(placed.problem, 'error'); return; }
+    setSrc(placed.src);
+    setBlockIdx(blockIdx + 1);
+    setMode('lean');
+    draft.reset();
+    lean.run({ lang: 'plantuml', code: out, fenced: block.fenced }, 'plantuml', 'State diagram added to Source after the flowchart.');
+  };
 
   // A suggested fix edits the Source pane, then exports again so every property is re-checked.
   const applyFix = (fix, event) => {
@@ -100,6 +113,7 @@ export default function ConvertPanel({ onOpenInEditor }) {
   const runConvert = () => {
     if (!block) { say('No diagram block detected', 'warn'); return; }
     if (mode === 'lean') { lean.run(block, srcFmt); return; }
+    if (mode === 'state') { lean.reset(); draft.run(block, srcFmt); return; }
     try {
       if (mode === 'format') {
         showOut(convertBlock(block.code, srcFmt, targetFmt));
@@ -222,6 +236,7 @@ export default function ConvertPanel({ onOpenInEditor }) {
         setTargetType={setTargetType} genType={genType} setGenType={setGenType}
         runGenerate={runGenerate} runConvert={runConvert} runAI={runAI} aiDisabled={aiDisabled} />
 
+      {draft.isState && <LeanResults warnings={draft.notes} />}
       {lean.isLean && <LeanResults warnings={lean.warnings} fixes={lean.fixes} check={lean.check} text={out}
         busy={busy} onApplyFix={applyFix} />}
 
@@ -258,7 +273,13 @@ export default function ConvertPanel({ onOpenInEditor }) {
                   <button type="button" className="link" disabled={!out} onClick={() => lean.save(out)}>Save .lean</button>
                 </>
               ) : (
-                <button type="button" className="link" disabled={!out} onClick={() => onOpenInEditor(out)}>Open in editor →</button>
+                <>
+                  {draft.isState && (
+                    <button type="button" className="link" disabled={!out || busy} onClick={exportDraft}
+                      title="Add this state diagram to Source after the flowchart and export it to Lean">Export to Lean →</button>
+                  )}
+                  <button type="button" className="link" disabled={!out} onClick={() => onOpenInEditor(out)}>Open in editor →</button>
+                </>
               )}
             </div>
             <div className="convert-edit"><Editor value={out} onChange={setOut} /></div>

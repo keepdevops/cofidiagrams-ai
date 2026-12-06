@@ -4,8 +4,11 @@ Stdlib only. Exposes:
   POST /api/fix       {text}               -> {ok, diagram, note, error, attempts}
   POST /api/generate  {description, type?} -> same shape
   POST /api/convert   {text, target?, format?} -> same shape
-                      target: plantuml (default) | mermaid | lean4
-                      (lean4: a PlantUML state diagram -> Lean 4 source in `diagram`)
+                      target: plantuml (default) | mermaid | lean4 | state
+                      (lean4: a PlantUML state diagram -> Lean 4 source in `diagram`;
+                       state: an activity diagram -> a flat state diagram for lean4,
+                       drafted by the model, checked by the Lean parser, with review
+                       notes in `warnings`)
                       format: plantuml | json | yaml | markdown | text (default: detected)
   POST /api/lean/check {source}            -> {ok, theorems: [{name, line, ok, message}],
                                                messages, seconds, timed_out}
@@ -52,7 +55,7 @@ def _payload(t: Transcript) -> dict:
     }
 
 
-_TARGETS = ("plantuml", "mermaid", "lean4")
+_TARGETS = ("plantuml", "mermaid", "lean4", "state")
 _FORMATS = ("plantuml", "json", "yaml", "markdown", "text")
 
 
@@ -131,6 +134,7 @@ class Handler(BaseHTTPRequestHandler):
             logger.error("matrix-safe failure on %s: %s", route, exc)
             self._send(502, {"error": str(exc)})
         except ValueError as exc:
+            logger.error("Rejected %s: %s", route, exc)
             self._send(400, {"error": str(exc)})
         except Exception as exc:  # last-resort guard: log loudly, keep serving
             logger.exception("Unhandled error on %s", route)

@@ -37,3 +37,19 @@ export function replaceBlock(src, oldCode, newCode) {
   }
   return { src: src.slice(0, at) + newCode + src.slice(at + oldCode.length) };
 }
+
+// Insert `newCode` as a new diagram right after the block `oldCode` (fenced source:
+// a new ```plantuml fence after the block's closing fence; plain: after the diagram).
+// Nothing is overwritten. -> { src } or { problem }.
+export function insertAfterBlock(src, oldCode, fenced, newCode) {
+  const at = src.indexOf(oldCode);
+  if (at < 0) return { problem: 'The flowchart changed in the Source pane since the draft; draft again first' };
+  let end = at + oldCode.length;
+  if (fenced) {
+    const close = src.indexOf('```', end);
+    if (close < 0) return { problem: 'Could not find the end of the flowchart\'s code fence' };
+    end = close + 3;
+  }
+  const insert = fenced ? `\n\n\`\`\`plantuml\n${newCode}\n\`\`\`` : `\n\n${newCode}`;
+  return { src: src.slice(0, end) + insert + src.slice(end) };
+}

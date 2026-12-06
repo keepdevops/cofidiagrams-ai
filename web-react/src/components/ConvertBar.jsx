@@ -49,6 +49,7 @@ export default function ConvertBar({
         <option value="format">Format (PlantUML ↔ Mermaid)</option>
         <option value="type">PlantUML type → type</option>
         <option value="generate">Generate from text</option>
+        <option value="state">Activity → State (AI)</option>
         <option value="lean">State → Lean 4</option>
       </select>
     </label>
@@ -84,6 +85,11 @@ export default function ConvertBar({
       <button type="button" onClick={runGenerate} disabled={busy || (prompts.length === 0 && !src.trim())}
         title="Generate diagram(s) from the prompts in the document, or from the whole text if none">
         {prompts.length ? `Generate diagrams (${prompts.length}) ✦` : 'Generate from text ✦'}
+      </button>
+    ) : mode === 'state' ? (
+      <button type="button" onClick={runConvert} disabled={busy}
+        title="Ask the model to redraw a flowchart as a state diagram the Lean export accepts; review it before trusting proofs">
+        Draft state diagram ✦
       </button>
     ) : mode === 'lean' ? (
       <button type="button" onClick={runConvert} disabled={busy}

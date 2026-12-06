@@ -27,6 +27,11 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   every property re-checked; arrows you add ask you to name the event. **Check with Lean** compiles the
   result in an optional `lean` container (`--profile lean`, pinned Lean 4.36, works
   offline) and shows ✅/❌ per theorem with line numbers. See `diagram_agent/lean/`.
+- **Activity → State (AI)** — the model redraws a flowchart (activity diagram) as a
+  flat state diagram for the Lean export. Every draft must pass the Lean export's own
+  parser and render, or the error goes back to the model; review notes say it is
+  model-made, which goal it chose and which flowchart steps it doesn't obviously
+  cover. **Export to Lean →** adds it after the flowchart (nothing overwritten).
 - **Graph** and **Code** views — interactive graph editing and code→diagram.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.
@@ -72,7 +77,7 @@ scripts/start.sh                     # bridge + Vite dev server; see scripts/REA
 |---|---|
 | `scripts/test-renderers.sh [server\|bridge\|both]` | renderer conformance matrix |
 | `python -m unittest discover -s diagram_agent -p 'test_*.py'` | backend unit tests; needs `lean` ([elan](https://github.com/leanprover/elan)) and `RENDER_CONTRACT_SERVER`, or `SKIP_LEAN=1` / `SKIP_RENDER_CONTRACT=1` to skip them on purpose |
-| `cd web-react && npm run smoke` / `test:convert` / `test:designer` / `test:lean` | Playwright UI tests (`LEAN_LIVE=1` runs `test:lean` against the real bridge + Lean checker too) |
+| `cd web-react && npm run smoke` / `test:convert` / `test:designer` / `test:lean` / `test:state` | Playwright UI tests (`LEAN_LIVE=1` runs `test:lean` / `test:state` against the real bridge, Lean checker and model too) |
 | `python3 scripts/lean-smoke.py` | Lean export + Check with Lean end to end against a running stack with `--profile lean` |
 
 CI runs the renderer matrix, backend units and the Lean checker job

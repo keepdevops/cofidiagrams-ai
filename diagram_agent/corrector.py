@@ -122,6 +122,10 @@ class Corrector:
             return self._convert_mermaid(text, fmt)
         if target == "lean4":
             return self._convert_lean(text)
+        if target == "state":
+            # Imported here: activity_state builds Transcripts, so it imports this module.
+            from diagram_agent.activity_state import activity_to_state
+            return activity_to_state(text, self._ask, self._validate, self.s.max_iters)
 
         if fmt == "plantuml":
             diagram = diagram_from_primed(text) or text
