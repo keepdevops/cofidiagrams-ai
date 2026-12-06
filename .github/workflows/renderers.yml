@@ -32,5 +32,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install Lean (pinned; the Lean export tests compile real output)
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --no-modify-path --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Offline unit tests (no services)
+        # The live renderer contract runs in the matrix job (scripts/test-renderers.sh),
+        # so it is skipped here explicitly, with a printed warning, never silently.
+        env:
+          SKIP_RENDER_CONTRACT: "1"
         run: python -m unittest discover -s diagram_agent -p 'test_*.py' -v
