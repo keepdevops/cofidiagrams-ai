@@ -1,0 +1,63 @@
+"""Route-level checks for the bridge's input validation (no model, no renderer).
+
+Runs the real Handler on an ephemeral port in-process; every case here must be
+rejected before the Corrector would touch matrix-safe or the render server.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+from diagram_agent.corrector import Settings
+from diagram_agent.server import Handler
+
+
+class ConvertValidationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        Handler.settings = Settings()
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def _post(self, path: str, body: dict) -> tuple[int, dict]:
+        req = urllib.request.Request(
+            self.base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read())
+
+    def test_unknown_target_is_400(self) -> None:
+        status, body = self._post("/api/convert", {"text": "a: 1", "target": "cobol"})
+        self.assertEqual(status, 400)
+        self.assertIn("target", body["error"])
+
+    def test_unknown_format_is_400(self) -> None:
+        status, body = self._post("/api/convert", {"text": "a: 1", "format": "docx"})
+        self.assertEqual(status, 400)
+        self.assertIn("format", body["error"])
+
+    def test_non_string_type_on_generate_is_400(self) -> None:
+        status, body = self._post("/api/generate", {"description": "x", "type": 5})
+        self.assertEqual(status, 400)
+        self.assertIn("type", body["error"])
+
+    def test_missing_text_is_400(self) -> None:
+        status, _ = self._post("/api/convert", {"target": "plantuml"})
+        self.assertEqual(status, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

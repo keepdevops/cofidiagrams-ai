@@ -3,7 +3,13 @@
 Stdlib only. Exposes:
   POST /api/fix       {text}               -> {ok, diagram, note, error, attempts}
   POST /api/generate  {description, type?} -> same shape
+  POST /api/convert   {text, target?, format?} -> same shape
+                      target: plantuml (default) | mermaid
+                      format: plantuml | json | yaml | markdown | text (default: detected)
   GET  /api/health                         -> {ok, agent, matrix_url}
+
+Every response from the three POST routes also carries `target`. Unknown targets or
+formats, and missing or mistyped fields, are rejected with 400 before any model call.
 
 CORS is open so the static editor (served from another port) can call it.
 
@@ -35,6 +41,33 @@ def _payload(t: Transcript) -> dict:
     }
 
 
+_TARGETS = ("plantuml", "mermaid")
+_FORMATS = ("plantuml", "json", "yaml", "markdown", "text")
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _check_body(route: str, body: dict) -> str | None:
+    """Validate a POST body against its route's schema; return the problem or None.
+    Runs before any model or renderer call, so bad input never costs a round-trip."""
+    if route in ("/api/fix", "/api/convert") and not _is_text(body.get("text")):
+        return "missing 'text'"
+    if route == "/api/convert":
+        target, fmt = body.get("target"), body.get("format")
+        if target not in (None, "", *_TARGETS):
+            return f"unknown 'target' {target!r}; expected one of {', '.join(_TARGETS)}"
+        if fmt not in (None, "", *_FORMATS):
+            return f"unknown 'format' {fmt!r}; expected one of {', '.join(_FORMATS)}"
+    if route == "/api/generate":
+        if not _is_text(body.get("description")):
+            return "missing 'description'"
+        if body.get("type") is not None and not isinstance(body.get("type"), str):
+            return "'type' must be a string"
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "DiagramAgent/1.0"
     settings: Settings
@@ -57,29 +90,21 @@ class Handler(BaseHTTPRequestHandler):
         body = self._read_json()
         if body is None:
             return
+        problem = _check_body(route, body)
+        if problem:
+            logger.error("Rejected %s: %s", route, problem)
+            self._send(400, {"error": problem})
+            return
         try:
             corrector = Corrector(self.settings)
             target = "plantuml"
             if route == "/api/fix":
-                text = body.get("text", "")
-                if not isinstance(text, str) or not text.strip():
-                    self._send(400, {"error": "missing 'text'"})
-                    return
-                transcript = corrector.fix(text)
+                transcript = corrector.fix(body["text"])
             elif route == "/api/convert":
-                text = body.get("text", "")
-                if not isinstance(text, str) or not text.strip():
-                    self._send(400, {"error": "missing 'text'"})
-                    return
-                target = body.get("target") if body.get("target") in ("plantuml", "mermaid") else "plantuml"
-                transcript = corrector.convert(text, target=target, fmt=body.get("format") or None)
+                target = body.get("target") or "plantuml"
+                transcript = corrector.convert(body["text"], target=target, fmt=body.get("format") or None)
             else:
-                desc = body.get("description", "")
-                dtype = body.get("type") or None
-                if not isinstance(desc, str) or not desc.strip():
-                    self._send(400, {"error": "missing 'description'"})
-                    return
-                transcript = corrector.generate(desc, dtype if isinstance(dtype, str) else None)
+                transcript = corrector.generate(body["description"], body.get("type") or None)
             payload = _payload(transcript)
             payload["target"] = target
             self._send(200, payload)

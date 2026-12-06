@@ -61,6 +61,17 @@ Rendering --> Error : failure
 Error --> Editing : fix
 @enduml`,
 
+  'state (esp32)': `@startuml
+title ESP32 camera
+[*] --> Off
+Off --> Connecting : powerOn
+Connecting --> Broadcasting : wifiUp
+Connecting --> Connecting : wifiTimeout
+Broadcasting --> Connecting : wifiLost
+Broadcasting --> Restarting : streamInterrupted
+Restarting --> Broadcasting : streamRestarted
+@enduml`,
+
   er: `@startuml
 title ER Example
 entity User {

@@ -1,0 +1,97 @@
+// Controls row of the Fix / Convert panel: load, Auto, block picker, mode and
+// target selects, and the run buttons. Stateless: ConvertPanel owns all state and
+// handlers and passes them in.
+
+import { PUML_TYPES } from '../lib/convertType.js';
+
+export default function ConvertBar({
+  fileRef, onLoadFile, runAuto, busy, genFmt, setGenFmt, cancelGenerate, mode, setMode, prompts, src, blocks, blockIdx, setBlockIdx, srcFmt, targetFmt, setTargetFmt, targetType, setTargetType, genType, setGenType, runGenerate, runConvert, runAI, aiDisabled,
+}) {
+  return (
+  <div className="convert-bar">
+    <button type="button" onClick={() => fileRef.current?.click()}>Load .md</button>
+    <input ref={fileRef} type="file" accept=".md,.markdown,.txt,.puml,.mmd" hidden onChange={onLoadFile} />
+
+    <button type="button" className="auto-btn" onClick={runAuto} disabled={busy}
+      title="Auto-convert the whole .md to diagrams + code">Auto ✦</button>
+    <label>
+      as
+      <select value={genFmt} onChange={(e) => setGenFmt(e.target.value)} title="Output format for Auto / Generate">
+        <option value="plantuml">PlantUML</option>
+        <option value="mermaid">Mermaid</option>
+      </select>
+    </label>
+    {busy && <button type="button" onClick={cancelGenerate}>Stop</button>}
+
+    {mode === 'generate' ? (
+      <span className={`badge ${prompts.length || src.trim() ? 'ok' : 'err'}`}>
+        {prompts.length ? `prompts: ${prompts.length}` : 'whole text'}
+      </span>
+    ) : (
+      <>
+        {blocks.length > 1 && (
+          <label>
+            Block
+            <select value={blockIdx} onChange={(e) => setBlockIdx(Number(e.target.value))}>
+              {blocks.map((b, i) => <option key={i} value={i}>#{i + 1} · {b.lang}</option>)}
+            </select>
+          </label>
+        )}
+        <span className={`badge ${srcFmt === 'unknown' ? 'err' : 'ok'}`}>source: {srcFmt}</span>
+      </>
+    )}
+
+    <span className="spacer" />
+
+    <label>
+      Mode
+      <select value={mode} onChange={(e) => setMode(e.target.value)}>
+        <option value="format">Format (PlantUML ↔ Mermaid)</option>
+        <option value="type">PlantUML type → type</option>
+        <option value="generate">Generate from text</option>
+      </select>
+    </label>
+
+    {mode === 'format' && (
+      <label>
+        To
+        <select value={targetFmt} onChange={(e) => setTargetFmt(e.target.value)}>
+          <option value="plantuml">PlantUML</option>
+          <option value="mermaid">Mermaid</option>
+        </select>
+      </label>
+    )}
+    {mode === 'type' && (
+      <label>
+        As type
+        <select value={targetType} onChange={(e) => setTargetType(e.target.value)}>
+          {PUML_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </label>
+    )}
+    {mode === 'generate' && (
+      <label>
+        Type
+        <select value={genType} onChange={(e) => setGenType(e.target.value)}>
+          <option value="auto">auto</option>
+          {PUML_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </label>
+    )}
+
+    {mode === 'generate' ? (
+      <button type="button" onClick={runGenerate} disabled={busy || (prompts.length === 0 && !src.trim())}
+        title="Generate diagram(s) from the prompts in the document, or from the whole text if none">
+        {prompts.length ? `Generate diagrams (${prompts.length}) ✦` : 'Generate from text ✦'}
+      </button>
+    ) : (
+      <>
+        <button type="button" onClick={runConvert} disabled={busy}>Convert</button>
+        <button type="button" onClick={runAI} disabled={aiDisabled} title="Use the matrix-safe model (PlantUML output only)">
+          Convert with AI ✦
+        </button>
+      </>
+    )}
+  </div>
+  );
+}

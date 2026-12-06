@@ -117,8 +117,9 @@ class Corrector:
 
         if fmt == "plantuml":
             diagram = diagram_from_primed(text) or text
-            return Transcript(True, diagram, [Attempt(0, diagram, self._validate(diagram))],
-                              "Already PlantUML.")
+            result = self._validate(diagram)
+            note = "Already PlantUML." if result.ok else "Already PlantUML, but it does not render; use Fix."
+            return Transcript(result.ok, diagram, [Attempt(0, diagram, result)], note)
         native = to_plantuml(text, fmt)
         if native is None:  # no deterministic form — let the model convert
             diagram = self._ask(prompts.convert_prompt(text, fmt))
