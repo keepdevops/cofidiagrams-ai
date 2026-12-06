@@ -31,7 +31,22 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   flat state diagram for the Lean export. Every draft must pass the Lean export's own
   parser and render, or the error goes back to the model; review notes say it is
   model-made, which goal it chose and which flowchart steps it doesn't obviously
-  cover. **Export to Lean →** adds it after the flowchart (nothing overwritten).
+  cover. One click adds it after the flowchart (nothing overwritten) and shows its
+  Lean code. From the Editor, **Lean ✦** does the same for the diagram you're
+  editing, and **File ▸ Save As ▸ Lean** saves a state diagram as `.lean` (an
+  export: the document and its ⌘S format are unchanged).
+- **Mermaid too** — a Mermaid `stateDiagram-v2` exports to Lean like a PlantUML one
+  (errors name your Mermaid line; suggested fixes stay Mermaid), and a Mermaid
+  `flowchart` is drafted into a Mermaid state diagram.
+- **Edit and fix Lean** — the Lean output is an editor (Lean highlighting). **Open
+  .lean** loads any file; **Check with Lean** checks your edits; **Fix with AI ✦**
+  loops model → Lean until every theorem is proved. A fix may change proofs, never
+  a theorem's statement, and `sorry`/`axiom`/`native_decide` are refused; changed
+  definitions are flagged. A failed fix leaves your file untouched and offers the
+  closest draft. `sorry` never counts as proved.
+- **Mathlib (opt-in)** — `scripts/docker-up.sh --lean-mathlib` runs the checker with
+  Mathlib (`import Mathlib`), ~7 GB image and ~6 GB RAM per check; the default
+  checker is core Lean (~1 GB).
 - **Graph** and **Code** views — interactive graph editing and code→diagram.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.

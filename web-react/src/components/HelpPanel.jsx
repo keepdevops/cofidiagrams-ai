@@ -15,7 +15,10 @@ const ACTIONS = [
   ['Generate ✦', 'Generate a diagram from a text description.'],
   ['Clear', 'Empty the editor (confirms first) or the Convert source.'],
   ['Convert', 'Deterministic format/type conversion — no model needed.'],
-  ['Activity → State (AI)', 'The model redraws a flowchart as a state diagram the Lean export accepts. Review it (notes list what to check), then Export to Lean → adds it after the flowchart and converts it.'],
+  ['Activity → State (AI)', 'The model redraws a flowchart as a state diagram the Lean export accepts. It is added after the flowchart and converted to Lean in one click; review it (the notes list what to check).'],
+  ['Fix with AI ✦ (Lean)', 'Lean output is editable. Open .lean loads a file; Check with Lean checks it; Fix with AI ✦ lets the model fix Lean\'s errors until every theorem is proved. Statements can\'t change and sorry/axiom are refused; a failed fix leaves your file as it was.'],
+  ['Mermaid → Lean', 'A Mermaid stateDiagram-v2 converts like a PlantUML state diagram; a Mermaid flowchart is drafted into a Mermaid state diagram first.'],
+  ['Lean ✦', 'In the Editor: open the current diagram as Lean code (a flowchart is drafted into a state diagram first). File ▸ Save As ▸ Lean saves a state diagram as .lean without changing the document.'],
   ['State → Lean 4', 'Turn a state diagram into Lean 4 with theorems (reachable, no dead ends, recovers to the \' lean-goal: state). Add your own with comments like \' property: from Broadcasting never Off (also: never S, from A can reach S, can always reach S, A on E goes to S, A ignores E). Properties that fail show a counterexample and suggested fixes: Apply edits the source and re-checks. Save .lean, or Check with Lean for ✅/❌ per theorem (needs the lean service).'],
   ['View ↗', 'Open the rendered SVG in a new browser tab (preview pane).'],
 ];

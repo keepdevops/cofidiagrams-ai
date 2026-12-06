@@ -53,6 +53,9 @@ CASES = {
     "total_step": "[*] --> A\nA --> A : tick",
     "done_clash": "[*] --> done\ndone --> [*] : finish",
     "ring_100_states": _ring(100),
+    "mermaid_state": ("---\ntitle: ESP32\n---\nstateDiagram-v2\n  direction LR\n  %% lean-goal: Up\n"
+                      "  [*] --> Off\n  Off --> Up : powerOn\n  Up --> Off : crash\n  Up:::ok\n"
+                      "  classDef ok fill:green\n  %% property: from Off can reach Up"),
     "ring_100_never": _ring(100) + "\nQ --> S0 : x\n' property: never Q\n' property: from S3 never Q",
 }
 

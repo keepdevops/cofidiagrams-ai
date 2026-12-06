@@ -41,7 +41,7 @@ export function replaceBlock(src, oldCode, newCode) {
 // Insert `newCode` as a new diagram right after the block `oldCode` (fenced source:
 // a new ```plantuml fence after the block's closing fence; plain: after the diagram).
 // Nothing is overwritten. -> { src } or { problem }.
-export function insertAfterBlock(src, oldCode, fenced, newCode) {
+export function insertAfterBlock(src, oldCode, fenced, newCode, lang = 'plantuml') {
   const at = src.indexOf(oldCode);
   if (at < 0) return { problem: 'The flowchart changed in the Source pane since the draft; draft again first' };
   let end = at + oldCode.length;
@@ -50,6 +50,11 @@ export function insertAfterBlock(src, oldCode, fenced, newCode) {
     if (close < 0) return { problem: 'Could not find the end of the flowchart\'s code fence' };
     end = close + 3;
   }
-  const insert = fenced ? `\n\n\`\`\`plantuml\n${newCode}\n\`\`\`` : `\n\n${newCode}`;
+  const fence = (code) => `\`\`\`${lang}\n${code.trim()}\n\`\`\``;
+  if (!fenced && lang === 'mermaid') {
+    // Two bare Mermaid diagrams would read back as one block: fence both.
+    return { src: `${src.slice(0, at)}${fence(oldCode)}\n\n${fence(newCode)}${src.slice(end)}` };
+  }
+  const insert = fenced ? `\n\n${fence(newCode)}` : `\n\n${newCode}`;
   return { src: src.slice(0, end) + insert + src.slice(end) };
 }

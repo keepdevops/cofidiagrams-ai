@@ -18,6 +18,8 @@ from typing import Callable
 from diagram_agent import prompts
 from diagram_agent.corrector import Attempt, Transcript
 from diagram_agent.extract import normalize_plantuml
+from diagram_agent.lean.mermaid_state import (flowchart_has_stop, flowchart_steps, mermaid_kind,
+                                              mermaid_state_to_plantuml, plantuml_state_to_mermaid)
 from diagram_agent.lean.model import UnsupportedDiagram
 from diagram_agent.lean.parse_state import parse_state_diagram
 from diagram_agent.plantuml import ValidationResult
@@ -30,7 +32,11 @@ Validate = Callable[[str], ValidationResult]
 _ACTION_RE = re.compile(r"^\s*:(.*?);\s*$", re.M)
 _ACTIVITY_RE = re.compile(r"^\s*(start|stop|end|repeat|if\s*\(|while\s*\(|fork|:.*;)\s*", re.M | re.I)
 _WORD_RE = re.compile(r"[A-Za-z]{4,}")
-_STOP = frozenset("with from that this then into when have will each start starts".split())
+_STOP = frozenset("with from that this then into when have will each".split())
+# Verbs that say "look at X" rather than "do X": covered when X is covered.
+_RETRY_RE = re.compile(r"timeout|retry|again|tick|poll", re.I)  # a self-loop that just retries
+_STOPS_RE = re.compile(r"^\s*(stop|end|kill|detach)\s*$", re.M | re.I)
+_GENERIC = frozenset(w[:5] for w in "check checks wait waits monitor watch poll keep keeps handle".split())
 
 
 def _check(text: str, validate: Validate) -> ValidationResult:
@@ -42,12 +48,33 @@ def _check(text: str, validate: Validate) -> ValidationResult:
     return validate(text)
 
 
-def _words(text: str, identifiers: bool = False) -> set[str]:
-    """Lower-case words cut to 5 letters (a crude stem). Identifiers (state / event
-    names) are camelCase-split first; prose is not, so "WiFi" stays one word."""
+def _stems(text: str, identifiers: bool = False) -> list[str]:
+    """Lower-case words cut to 5 letters (a crude stem), in order. Identifiers (state /
+    event names) are camelCase-split first; prose is not, so "WiFi" stays one word.
+    A leading "re" also yields the bare word: Reconnect ~ Connecting."""
     if identifiers:
         text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
-    return {w.lower()[:5] for w in _WORD_RE.findall(text) if w.lower() not in _STOP}
+    out = []
+    for w in (w.lower() for w in _WORD_RE.findall(text)):
+        if w in _STOP:
+            continue
+        out.append(w[:5])
+        if w.startswith("re") and len(w) > 5:
+            out.append(w[2:7])
+    return out
+
+
+def _covered(action: str, vocab: set[str]) -> bool:
+    """A step is covered when its verb (first word) is: 'Restart broadcasting' needs
+    something about restarting, not just broadcasting. A generic verb (check, wait…)
+    is covered by its subject instead. Steps with no usable words count as covered."""
+    stems = _stems(action)
+    if not stems:
+        return True
+    verb = stems[:2] if action.strip().lower().startswith("re") else stems[:1]
+    if verb[0] in _GENERIC:
+        return bool(set(stems[1:]) & vocab)
+    return bool(set(verb) & vocab) or (len(stems) == 1 and stems[0] in vocab)
 
 
 def review_notes(activity: str, state: str) -> list[str]:
@@ -60,8 +87,19 @@ def review_notes(activity: str, state: str) -> list[str]:
                      "get back to; change it if that's wrong.")
     else:
         notes.append("There is no `' lean-goal:` line: add one so the export can prove recovery.")
-    vocab = _words(" ".join(m.states + m.events), identifiers=True) | _words(" ".join(m.labels.values()))
-    missed = [a.strip() for a in _ACTION_RE.findall(activity) if _words(a) and not (_words(a) & vocab)]
+    vocab = set(_stems(" ".join(m.states + m.events), identifiers=True)) | set(_stems(" ".join(m.labels.values())))
+    loops = [f"{t.src} --> {t.dst} : {t.event}" for t in m.transitions
+             if t.src == t.dst and not _RETRY_RE.search(t.event)]
+    if loops:
+        notes.append("Self-loop(s): " + "; ".join(loops) + ". If that event starts a separate step "
+                     "(a restart, a reconnect), make it its own state so the proofs cover it.")
+    mermaid = mermaid_kind(activity) == "flowchart"
+    stops = flowchart_has_stop(activity) if mermaid else bool(_STOPS_RE.search(activity))
+    if m.finals and not stops:
+        notes.append(f"The draft can stop ({', '.join(f'{s} --> [*]' for s in m.finals)}) but the "
+                     "flowchart never stops: remove that arrow unless the device really halts.")
+    steps = flowchart_steps(activity) if mermaid else _ACTION_RE.findall(activity)
+    missed = [a.strip() for a in steps if not _covered(a, vocab)]
     if missed:
         notes.append("Flowchart steps with no obvious state or event: "
                      + ", ".join(f"'{a}'" for a in missed[:8]) + ".")
@@ -71,21 +109,26 @@ def review_notes(activity: str, state: str) -> list[str]:
 def activity_to_state(text: str, ask: Ask, validate: Validate, max_iters: int) -> Transcript:
     if not text or not text.strip():
         raise ValueError("activity_to_state() requires non-empty diagram text")
-    activity = normalize_plantuml(text)  # repairs `:Loop {` style braces first
+    kind = mermaid_kind(text)
+    lang = "mermaid" if kind else "plantuml"
+    activity = text.strip() if kind else normalize_plantuml(text)  # repairs `:Loop {` braces first
     try:
-        parse_state_diagram(activity)
+        parse_state_diagram(mermaid_state_to_plantuml(text) if kind == "state" else activity)
         return Transcript(True, text, [Attempt(0, text, ValidationResult(True))],
                           "Already a state diagram the Lean export accepts; no model needed.")
     except UnsupportedDiagram:
         pass  # expected for a flowchart: it is what we convert below
-    if not _ACTIVITY_RE.search(activity):
-        raise ValueError("Activity → State needs a PlantUML activity diagram (start, :action;, if, repeat …)")
+    if kind == "state":
+        raise ValueError("This Mermaid state diagram can't be exported as it is; Convert to Lean shows why")
+    if kind is None and not _ACTIVITY_RE.search(activity):
+        raise ValueError("Activity → State needs a flowchart: a PlantUML activity diagram "
+                         "(start, :action;, if, repeat …) or a Mermaid flowchart")
 
     attempts: list[Attempt] = []
     best, result = None, None
     for i in range(1, max_iters + 2):  # first draft + max_iters retries
-        prompt = (prompts.activity_state_prompt(activity) if best is None
-                  else prompts.state_retry_prompt(activity, best, result.error or "rejected"))
+        prompt = (prompts.activity_state_prompt(activity, lang) if best is None
+                  else prompts.state_retry_prompt(activity, best, result.error or "rejected", lang))
         draft = ask(prompt)
         if draft is None:
             logger.error("activity->state: model returned no diagram (attempt %d)", i)
@@ -94,9 +137,12 @@ def activity_to_state(text: str, ask: Ask, validate: Validate, max_iters: int) -
         best, result = draft, _check(draft, validate)
         attempts.append(Attempt(i, draft, result))
         if result.ok:
+            notes = review_notes(activity, draft)
+            if kind:  # answer in the user's own language
+                draft = plantuml_state_to_mermaid(draft)
             return Transcript(True, draft, attempts,
                               f"Drafted a state diagram from the flowchart ({i} model call(s)); review it.",
-                              review_notes(activity, draft))
+                              notes)
         logger.error("activity->state attempt %d rejected: %s", i, result.error)
     if best is None:
         return Transcript(False, "", attempts, "The model did not return a diagram; try again.")

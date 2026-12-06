@@ -149,8 +149,13 @@ MERMAID_PRIMED_PREFIX = "```mermaid\n"
 _STATE_RULES = (
     "Rules for the state diagram (a checker rejects anything else):\n"
     "- States are the situations the system is in or waits in, named in CamelCase "
-    "without spaces, e.g. Connecting, Broadcasting. A flowchart action usually becomes "
-    "a state (doing it) or an event (it finished or happened).\n"
+    "without spaces, e.g. Connecting, Broadcasting.\n"
+    "- Every flowchart step that takes time or can fail (booting, connecting, "
+    "reconnecting, restarting, uploading, ...) becomes its own state, named for doing "
+    "it (Restarting), with an event into it and an event out of it when it finishes. "
+    "Never turn such a step into a self-loop like `Broadcasting --> Broadcasting`; a "
+    "self-loop is only for retrying the same step, e.g. `Connecting --> Connecting : timeout`.\n"
+    "- Do not drop steps: every `:action;` of the flowchart appears as a state or an event.\n"
     "- Every arrow is `Source --> Target : event` with ONE camelCase event name saying "
     "what happened, e.g. `Connecting --> Broadcasting : wifiUp`. No guards, no `/ action`.\n"
     "- Exactly one `[*] --> FirstState`. Use `State --> [*] : event` only where the "
@@ -167,27 +172,62 @@ _STATE_RULES = (
 _STATE_EXAMPLE = (
     "Example. Flowchart:\n```plantuml\n@startuml\nstart\n:Boot;\n:Join network;\n"
     "repeat\n  :Serve requests;\n  if (network lost?) then (yes)\n    :Rejoin network;\n"
-    "  endif\nrepeat while (on?)\n@enduml\n```\nState diagram:\n```plantuml\n@startuml\n"
+    "  endif\n  if (service crashed?) then (yes)\n    :Restart service;\n  endif\n"
+    "repeat while (on?)\n@enduml\n```\nState diagram:\n```plantuml\n@startuml\n"
     "' lean-goal: Serving\n[*] --> Booting\nBooting --> Joining : booted\n"
-    "Joining --> Serving : joined\nServing --> Joining : networkLost\n@enduml\n```\n"
+    "Joining --> Serving : joined\nJoining --> Joining : joinTimeout\n"
+    "Serving --> Joining : networkLost\nServing --> Restarting : serviceCrashed\n"
+    "Restarting --> Serving : serviceRestarted\n@enduml\n```\n"
+    "Note: Restart service is its own state, Restarting, not a loop on Serving.\n"
 )
 
 
-def activity_state_prompt(activity: str) -> str:
+def _flow_name(lang: str) -> str:
+    return "Mermaid flowchart" if lang == "mermaid" else "PlantUML activity diagram (a flowchart)"
+
+
+def activity_state_prompt(activity: str, lang: str = "plantuml") -> str:
     return _chatml_open(
-        "Rewrite this PlantUML activity diagram (a flowchart) as a PlantUML state "
+        f"Rewrite this {_flow_name(lang)} as a PlantUML state "
         "diagram of the same system, so its behaviour can be checked formally.\n"
         f"{_STATE_RULES}\n{_STATE_EXAMPLE}\n"
-        f"Flowchart to rewrite:\n```plantuml\n{activity.strip()}\n```",
+        f"Flowchart to rewrite:\n```{lang}\n{activity.strip()}\n```",
         "@startuml",
     )
 
 
-def state_retry_prompt(activity: str, candidate: str, error: str) -> str:
+def state_retry_prompt(activity: str, candidate: str, error: str, lang: str = "plantuml") -> str:
     return _chatml_open(
-        "You rewrote a PlantUML activity diagram as a state diagram, but the checker "
+        f"You rewrote a {_flow_name(lang)} as a PlantUML state diagram, but the checker "
         f"rejected it: {error}\nFix that problem and follow the rules.\n{_STATE_RULES}\n"
-        f"Flowchart:\n```plantuml\n{activity.strip()}\n```\n"
+        f"Flowchart:\n```{lang}\n{activity.strip()}\n```\n"
         f"Rejected state diagram:\n```plantuml\n{candidate.strip()}\n```",
         "@startuml",
+    )
+
+
+# --- Fixing a Lean file ------------------------------------------------------------
+
+_LEAN_SYSTEM = (
+    "You are an expert in Lean 4 (version 4.36). If the file starts with `import Mathlib…`, "
+    "Mathlib is available (simp, omega, linarith, aesop, Finset, …); otherwise only core Lean "
+    "is: never add an import. You fix Lean files so that Lean accepts them and proves every theorem. "
+    "Rules:\n"
+    "- Output the WHOLE corrected file inside one ```lean fence, nothing else.\n"
+    "- Keep every theorem's name and statement exactly as it is; change only proofs, "
+    "or definitions when the error is really in a definition.\n"
+    "- Never use sorry, admit, native_decide, axiom, unsafe or implemented_by.\n"
+    "- Facts about finite lists and small enumerations are best proved with "
+    "`by decide +kernel`; use `by cases s <;> decide` for a fact about every constructor.\n"
+    "- Change as little as possible."
+)
+
+
+def lean_fix_prompt(source: str, errors: list[str]) -> str:
+    listed = "\n".join(f"- {e}" for e in errors)
+    return (
+        f"<|im_start|>system\n{_LEAN_SYSTEM}<|im_end|>\n"
+        f"<|im_start|>user\nLean reports these problems:\n{listed}\n\n"
+        f"Lean file:\n```lean\n{source.rstrip()}\n```<|im_end|>\n"
+        "<|im_start|>assistant\n```lean\n"
     )

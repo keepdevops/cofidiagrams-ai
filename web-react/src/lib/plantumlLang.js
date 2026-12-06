@@ -83,7 +83,8 @@ const plantumlMode = StreamLanguage.define({
   },
 });
 
-const highlight = HighlightStyle.define([
+// Shared with the Lean mode (leanLang.js) so both read alike.
+export const highlight = HighlightStyle.define([
   { tag: t.comment, color: 'var(--cm-comment)', fontStyle: 'italic' },
   { tag: t.meta, color: 'var(--cm-meta)', fontWeight: 'bold' },
   { tag: t.string, color: 'var(--cm-string)' },

@@ -11,10 +11,11 @@ Raises UnsupportedDiagram (a ValueError) for diagrams it can't represent.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from diagram_agent.lean.emit_lean import emit_lean
 from diagram_agent.lean.fixes import Fix, suggest_fixes
+from diagram_agent.lean.mermaid_state import fixed_mermaid, mermaid_kind, mermaid_state_to_plantuml
 from diagram_agent.lean.model import StateMachine, UnsupportedDiagram
 from diagram_agent.lean.parse_state import parse_state_diagram
 from diagram_agent.lean.properties import Property, check_properties, find_witnesses
@@ -32,6 +33,15 @@ class LeanResult:
 
 
 def state_to_lean(text: str) -> LeanResult:
+    """PlantUML or Mermaid (stateDiagram-v2) state diagram -> Lean 4 + checks."""
+    if mermaid_kind(text) == "state":
+        puml = mermaid_state_to_plantuml(text)
+        r = state_to_lean(puml)
+        fixes = [replace(f, diagram=fixed_mermaid(text, puml, f.diagram)) for f in r.fixes]
+        return replace(r, fixes=fixes)
+    if mermaid_kind(text) == "flowchart":
+        raise UnsupportedDiagram(1, "this is a Mermaid flowchart: draft a state diagram from it first "
+                                    "(Fix / Convert → Activity → State, or the Editor's Lean ✦)")
     machine = parse_state_diagram(text)
     props = check_properties(machine)
     mine = check_user_properties(machine)

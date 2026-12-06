@@ -1,0 +1,126 @@
+// File ▾ actions for the Editor: New / Open / Save / Save As (+ ⌘S, ⌘⇧S, ⌘O).
+// Owns the document's name, handle, save format and last-saved text. Save As ▸
+// Lean is an export: it writes a .lean file and leaves the document (its name,
+// format and ⌘S target) alone, so ⌘S never silently writes Lean instead of the
+// diagram.
+
+import { useCallback, useEffect, useState } from 'react';
+import { openFile, saveFileAs, saveTextAs, saveToHandle, supportsFS } from '../lib/fileAccess.js';
+import { leanFromDiagram } from '../lib/leanSave.js';
+
+export default function useFileActions({ text, setText, savedInitial, serverBase, showImage, setStatus }) {
+  const [fileName, setFileName] = useState('untitled');
+  const [fileHandle, setFileHandle] = useState(null);
+  const [fileFormat, setFileFormat] = useState('source');
+  const [savedText, setSavedText] = useState(savedInitial);
+  const [fileBusy, setFileBusy] = useState(false);
+  const dirty = text !== savedText;
+
+  const saveLean = useCallback(async (name) => {
+    setFileBusy(true);
+    try {
+      const { lean, warnings } = await leanFromDiagram(text);
+      const saved = await saveTextAs(lean, name, 'lean');
+      if (!saved) { setStatus('Save cancelled', 'warn'); return; }
+      const where = saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`;
+      const note = warnings.length ? ` (${warnings.length} warning(s): see Fix / Convert → State → Lean 4)` : '';
+      setStatus(`${where}${note}. The diagram itself was not saved; use Save for that.`, warnings.length ? 'warn' : 'ok');
+    } catch (err) {
+      console.error('save as Lean failed:', err);
+      setStatus(`Save as Lean failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [text, setStatus]);
+
+  const resetDoc = useCallback(() => {
+    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+    setText('');
+    setSavedText('');
+    setFileName('untitled');
+    setFileHandle(null);
+    showImage(null);
+    setStatus('New document', 'info');
+  }, [dirty, showImage, setStatus]);
+
+  const onFileOpen = useCallback(async () => {
+    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+    setFileBusy(true);
+    try {
+      const opened = await openFile();
+      if (!opened) return; // cancelled
+      setFileName(opened.name);
+      setFileHandle(opened.handle);
+      if (opened.image) {
+        // Image with no embedded source: display it, leave the editor empty.
+        setText('');
+        setSavedText('');
+        showImage(opened.image);
+        setStatus(`Opened ${opened.name} (image — no editable source)`, 'ok');
+        return;
+      }
+      showImage(null);
+      setText(opened.source);
+      setSavedText(opened.source);
+      setStatus(`Opened ${opened.name}`, 'ok');
+    } catch (err) {
+      console.error('open failed:', err);
+      setStatus(`Open failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [dirty, setStatus]);
+
+  const onFileSaveAs = useCallback(async (fmt, name = fileName) => {
+    if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
+    if (fmt === 'lean') { saveLean(name); return; }
+    setFileBusy(true);
+    try {
+      const saved = await saveFileAs(fmt, text, serverBase, name);
+      if (!saved) { setStatus('Save cancelled', 'warn'); return; }
+      setFileHandle(saved.handle);
+      setFileName(saved.name);
+      setFileFormat(saved.format);
+      setSavedText(text);
+      setStatus(saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`, 'ok');
+    } catch (err) {
+      console.error('save-as failed:', err);
+      setStatus(`Save failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [text, serverBase, fileName, saveLean, setStatus]);
+
+  const onFileSave = useCallback(async () => {
+    if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
+    if (!(fileHandle && supportsFS)) { onFileSaveAs(fileFormat); return; }
+    setFileBusy(true);
+    try {
+      await saveToHandle(fileHandle, fileFormat, text, serverBase);
+      setSavedText(text);
+      setStatus(`Saved ${fileName}`, 'ok');
+    } catch (err) {
+      console.error('save failed:', err);
+      setStatus(`Save failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [text, fileHandle, fileFormat, serverBase, fileName, onFileSaveAs, setStatus]);
+
+  // Keyboard shortcuts: ⌘/Ctrl+S save, ⌘/Ctrl+⇧S save as, ⌘/Ctrl+O open.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 's') { e.preventDefault(); e.shiftKey ? onFileSaveAs(fileFormat) : onFileSave(); }
+      else if (k === 'o') { e.preventDefault(); onFileOpen(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onFileSave, onFileSaveAs, onFileOpen, fileFormat]);
+
+  return {
+    fileName, fileFormat, setFileFormat, fileBusy, dirty,
+    resetDoc, onFileOpen, onFileSave, onFileSaveAs,
+  };
+}

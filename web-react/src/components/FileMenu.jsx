@@ -13,6 +13,8 @@ const FORMATS = [
   { value: 'svg', label: 'SVG (.svg)' },
   { value: 'png', label: 'PNG (.png)' },
   { value: 'jpg', label: 'JPG (.jpg)' },
+  // An export, not a document format: never becomes the ⌘S format (see SaveAsRow).
+  { value: 'lean', label: 'Lean 4 (.lean, state diagrams)' },
 ];
 
 export default function FileMenu({
@@ -41,10 +43,13 @@ export default function FileMenu({
 }
 
 // Name + format + button. The name starts from the current file name (without
-// its extension) each time the menu opens; Enter in the field saves.
+// its extension) each time the menu opens; Enter in the field saves. Choosing
+// Lean is kept local to this row, so the document's ⌘S format stays a diagram one.
 function SaveAsRow({ name, format, busy, onFormat, onSaveAs }) {
   const [draft, setDraft] = useState(() => (name || '').replace(/\.[^.]+$/, ''));
-  const submit = () => onSaveAs(format, draft);
+  const [fmt, setFmt] = useState(format);
+  const choose = (v) => { setFmt(v); if (v !== 'lean') onFormat(v); };
+  const submit = () => onSaveAs(fmt, draft);
   return (
     <>
       <div className="menu-saveas">
@@ -54,7 +59,7 @@ function SaveAsRow({ name, format, busy, onFormat, onSaveAs }) {
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
       </div>
       <div className="menu-saveas">
-        <select value={format} onChange={(e) => onFormat(e.target.value)} disabled={busy}>
+        <select value={fmt} onChange={(e) => choose(e.target.value)} disabled={busy}>
           {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
         </select>
         <button type="button" disabled={busy} onClick={submit}>Save As</button>

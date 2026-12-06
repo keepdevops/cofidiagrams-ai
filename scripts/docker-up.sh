@@ -19,7 +19,8 @@ for a in "$@"; do
     server|bridge) MODE="$a" ;;
     --llm) LLM="--profile llm" ;;
     --lean) LEAN="--profile lean" ;;
-    *) die "unexpected arg '$a' (use: [server|bridge] [--llm] [--lean])" ;;
+    --lean-mathlib) LEAN="--profile lean"; lean_mathlib_env ;;
+    *) die "unexpected arg '$a' (use: [server|bridge] [--llm] [--lean|--lean-mathlib])" ;;
   esac
 done
 

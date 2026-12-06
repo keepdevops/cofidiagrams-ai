@@ -29,3 +29,13 @@ wait_http() {
   done
   return 1
 }
+
+# --lean-mathlib: the Lean checker with Mathlib (docker/lean.Dockerfile target
+# `mathlib`; ~7 GB image, ~6 GB RAM per check). Exported so compose picks it up.
+lean_mathlib_env() {
+  export LEAN_TARGET=mathlib
+  export LEAN_IMAGE="${LEAN_MATHLIB_IMAGE:-plantuml-editor-lean-mathlib:local}"
+  export LEAN_MEM="${LEAN_MEM:-8g}"
+  export LEAN_MAX_JOBS="${LEAN_MAX_JOBS:-1}"
+  export LEAN_TIMEOUT="${LEAN_TIMEOUT:-300}"
+}

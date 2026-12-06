@@ -26,6 +26,8 @@ export default function useLeanExport({ setOut, setBusy, say }) {
   const [check, setCheck] = useState(null);       // last checker reply + the text it checked
 
   const reset = () => { setLeanName(null); setWarnings([]); setFixes([]); setCheck(null); };
+  // A .lean file opened from disk: Lean output with no diagram behind it.
+  const load = (name) => { setLeanName(name.replace(/\.lean$/i, '') || 'untitled'); setWarnings([]); setFixes([]); setCheck(null); };
 
   // `label` prefixes the status (e.g. which fix was just applied).
   const run = async (block, srcFmt, label = '') => {
@@ -63,14 +65,15 @@ export default function useLeanExport({ setOut, setBusy, say }) {
     }
   };
 
-  const checkNow = async (text) => {
+  // `label` prefixes the verdict (e.g. "Fixed after 2 model call(s).").
+  const checkNow = async (text, label = '') => {
     setBusy(true);
     say('Checking with Lean…', 'info');
     try {
       const r = await checkLean(text);
       setCheck({ ...r, text });
       const s = checkSummary(r);
-      say(s.text, s.kind);
+      say(label ? `${label} ${s.text}` : s.text, s.kind);
     } catch (err) {
       console.error('Lean check failed:', err);
       setCheck(null);
@@ -80,5 +83,5 @@ export default function useLeanExport({ setOut, setBusy, say }) {
     }
   };
 
-  return { leanName, warnings, fixes, check, isLean: leanName !== null, reset, run, save, checkNow };
+  return { leanName, warnings, fixes, check, isLean: leanName !== null, reset, load, run, save, checkNow };
 }

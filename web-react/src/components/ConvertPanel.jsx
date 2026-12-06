@@ -7,9 +7,11 @@
 //  - State → Lean 4: export a state diagram as Lean 4 with checkable theorems
 //    (done by the bridge, no model); warnings list properties that don't hold;
 //    Check with Lean compiles it via the lean service and shows ✅/❌ per theorem
+//  - Activity → State (AI): flowchart -> state diagram (model) -> Lean, one click;
+//    the Editor's Lean ✦ button starts here with the editor's diagram
 // Deterministic where possible; the model handles generation/AI conversion.
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Editor from './Editor.jsx';
 import Split from './Split.jsx';
 import ConvertBar from './ConvertBar.jsx';
@@ -19,7 +21,10 @@ import { convertPlantumlType } from '../lib/convertType.js';
 import { generate } from '../lib/agentClient.js';
 import useLeanExport from '../hooks/useLeanExport.js';
 import LeanResults from './LeanResults.jsx';
-import { fixedDiagram, insertAfterBlock, replaceBlock } from '../lib/leanFixes.js';
+import LeanOutputHead from './LeanOutputHead.jsx';
+import useLeanFix from '../hooks/useLeanFix.js';
+import { lean4 } from '../lib/leanLang.js';
+import useLeanFlow from '../hooks/useLeanFlow.js';
 import useStateDraft from '../hooks/useStateDraft.js';
 import { findPrompts } from '../lib/docPrompts.js';
 import { runDocGeneration } from '../lib/docGenerate.js';
@@ -46,7 +51,7 @@ sequenceDiagram
 \`\`\`
 `;
 
-export default function ConvertPanel({ onOpenInEditor }) {
+export default function ConvertPanel({ onOpenInEditor, leanRequest = null, onLeanTaken = () => {} }) {
   const [src, setSrc] = useState(SAMPLE);
   const [out, setOut] = useState('');
   const [mode, setMode] = useState('format'); // 'format' | 'type' | 'generate' | 'state' | 'lean'
@@ -86,34 +91,40 @@ export default function ConvertPanel({ onOpenInEditor }) {
   // Lean mode state/actions; any non-Lean result clears them (and Save / Check).
   const lean = useLeanExport({ setOut, setBusy, say });
   const draft = useStateDraft({ setOut, setBusy, say });
-  const showOut = (text) => { setOut(text); lean.reset(); draft.reset(); };
-
-  // Put an accepted state draft after the flowchart (nothing overwritten), select it, export it.
-  const exportDraft = () => {
-    const placed = insertAfterBlock(src, block.code, block.fenced, out);
-    if (placed.problem) { say(placed.problem, 'error'); return; }
-    setSrc(placed.src);
-    setBlockIdx(blockIdx + 1);
-    setMode('lean');
-    draft.reset();
-    lean.run({ lang: 'plantuml', code: out, fenced: block.fenced }, 'plantuml', 'State diagram added to Source after the flowchart.');
+  const fix = useLeanFix({ setOut, setBusy, say, checkNow: lean.checkNow });
+  const leanLang = useMemo(() => lean4(), []);
+  const showOut = (text) => { setOut(text); lean.reset(); draft.reset(); fix.reset(); };
+  const openLean = async (file) => {
+    try {
+      showOut(await file.text());
+      lean.load(file.name);
+      setMode('lean');
+      say(`Opened ${file.name}: edit it, Check with Lean, or Fix with AI ✦`, 'ok');
+    } catch (err) {
+      console.error('open .lean failed:', err);
+      say(`Could not open ${file.name}: ${err.message}`, 'error');
+    }
   };
 
-  // A suggested fix edits the Source pane, then exports again so every property is re-checked.
-  const applyFix = (fix, event) => {
-    const fixed = fixedDiagram(fix, event);
-    if (fixed.problem) { say(fixed.problem, 'warn'); return; }
-    const placed = replaceBlock(src, block.code, fixed.code);
-    if (placed.problem) { say(placed.problem, 'error'); return; }
-    setSrc(placed.src);
-    const done = fix.needs_event ? fix.title.replace('⟨event⟩', event.trim()) : fix.title;
-    lean.run({ ...block, code: fixed.code }, srcFmt, `Applied: ${done}. Re-checked:`);
-  };
+  // Source-editing Lean flows (draft + export, fixes, hand-over from the Editor).
+  const flow = useLeanFlow({ src, setSrc, block, blockIdx, setBlockIdx, setMode, lean, draft, say });
+  const { applyFix } = flow;
+
+  // The Editor's "Lean ✦" button: take its diagram once, on arrival (the ref keeps
+  // StrictMode's second effect run from starting a second model call).
+  const takenRef = useRef(null);
+  useEffect(() => {
+    if (!leanRequest || takenRef.current === leanRequest) return;
+    takenRef.current = leanRequest;
+    onLeanTaken();
+    flow.startFrom(leanRequest.text);
+  }, [leanRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runConvert = () => {
+    fix.reset();
     if (!block) { say('No diagram block detected', 'warn'); return; }
-    if (mode === 'lean') { lean.run(block, srcFmt); return; }
-    if (mode === 'state') { lean.reset(); draft.run(block, srcFmt); return; }
+    if (mode === 'lean') { draft.reset(); lean.run(block, srcFmt); return; }
+    if (mode === 'state') { lean.reset(); flow.draftAndExport(); return; }
     try {
       if (mode === 'format') {
         showOut(convertBlock(block.code, srcFmt, targetFmt));
@@ -239,6 +250,7 @@ export default function ConvertPanel({ onOpenInEditor }) {
       {draft.isState && <LeanResults warnings={draft.notes} />}
       {lean.isLean && <LeanResults warnings={lean.warnings} fixes={lean.fixes} check={lean.check} text={out}
         busy={busy} onApplyFix={applyFix} />}
+      {fix.log.length > 0 && <LeanResults warnings={fix.log} />}
 
       {mode === 'generate' && progress.length > 0 && (
         <div className="convert-progress">
@@ -266,23 +278,16 @@ export default function ConvertPanel({ onOpenInEditor }) {
               {lean.isLean ? 'Output (Lean 4)' : 'Output'}
               <span className="spacer" />
               <button type="button" className="link" disabled={!out} onClick={() => navigator.clipboard?.writeText(out)}>Copy</button>
-              {lean.isLean ? (
+              {lean.isLean ? <LeanOutputHead out={out} busy={busy} lean={lean} fix={fix} onOpenLean={openLean} /> : (
                 <>
-                  <button type="button" className="link" disabled={!out || busy} onClick={() => lean.checkNow(out)}
-                    title="Compile with Lean (needs the lean service: docker compose --profile lean)">Check with Lean</button>
-                  <button type="button" className="link" disabled={!out} onClick={() => lean.save(out)}>Save .lean</button>
-                </>
-              ) : (
-                <>
-                  {draft.isState && (
-                    <button type="button" className="link" disabled={!out || busy} onClick={exportDraft}
-                      title="Add this state diagram to Source after the flowchart and export it to Lean">Export to Lean →</button>
-                  )}
+                  <LeanOutputHead busy={busy} onOpenLean={openLean} openOnly />
                   <button type="button" className="link" disabled={!out} onClick={() => onOpenInEditor(out)}>Open in editor →</button>
                 </>
               )}
             </div>
-            <div className="convert-edit"><Editor value={out} onChange={setOut} /></div>
+            <div className="convert-edit">
+              <Editor key={lean.isLean ? 'lean' : 'diagram'} value={out} onChange={setOut} language={lean.isLean ? leanLang : null} />
+            </div>
           </div>
         </Split>
       </div>

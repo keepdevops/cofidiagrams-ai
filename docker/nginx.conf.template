@@ -29,6 +29,15 @@ server {
         try_files $uri =404;
     }
 
+    # Lean AI fix: up to LEAN_FIX iterations of a whole-file model rewrite + a Lean
+    # check each, far longer than a diagram fix on a local model.
+    location = /api/lean/fix {
+        proxy_pass http://bridge:8770;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 600s;
+    }
+
     # Diagram-agent bridge (Fix / Generate / Convert / health). Full path preserved.
     location /api/ {
         proxy_pass http://bridge:8770;

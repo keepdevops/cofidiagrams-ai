@@ -139,7 +139,8 @@ async function scenarios(label, ctx, setCheckerDown) {
   page.on('request', (r) => { if (r.url().includes('/api/convert')) calls += 1; });
 
   const ok = await convert(page, ESP32);
-  check(ok.out.includes('namespace ESP32Camera') && ok.out.includes('theorem recovers'), 'Lean source in the output pane');
+  // The pane renders only visible lines; the whole file is checked via Save .lean below.
+  check(ok.out.includes('namespace ESP32Camera'), 'Lean source in the output pane');
   check(ok.kind === 'ok' && /Lean 4/.test(ok.status), `status: ${ok.status}`);
   check(ok.head.includes('Output (Lean 4)') && ok.head.includes('Save .lean') && !ok.head.includes('Open in editor'),
     'output header offers Save .lean instead of Open in editor');
@@ -151,7 +152,8 @@ async function scenarios(label, ctx, setCheckerDown) {
     .catch((err) => console.error('save never happened:', err.message));
   const saved = await page.evaluate(() => window.__saved);
   check(saved?.[0]?.name === 'esp32-camera.lean', `saved as ${saved?.[0]?.name}`);
-  check(saved?.[0]?.text?.includes('namespace ESP32Camera'), 'saved file holds the Lean source');
+  check(saved?.[0]?.text?.includes('namespace ESP32Camera') && saved[0].text.includes('theorem recovers'),
+    'saved file holds the whole Lean source');
 
   await checkScenarios(page, setCheckerDown);
 

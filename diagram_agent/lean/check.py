@@ -37,7 +37,9 @@ def theorem_results(source: str, messages: list[dict], timed_out: bool) -> list[
             continue
         start = i + 1
         end = next((t for t in tops if t > start), len(lines) + 1)
-        errs = [e for e in messages if e.get("severity") == "error" and start <= e.get("line", 0) < end]
+        # An error, or a `sorry` warning: Lean accepts a sorry, but it proves nothing.
+        errs = [e for e in messages if start <= e.get("line", 0) < end
+                and (e.get("severity") == "error" or "sorry" in e.get("message", ""))]
         ok = None if timed_out else not errs
         out.append({"name": m.group(1), "line": start, "ok": ok,
                     "message": errs[0]["message"] if errs else None,
@@ -62,4 +64,6 @@ def check_lean(source: str, url: str, timeout: float = 150.0) -> dict:
             f"Lean checker unreachable at {url} ({exc}). Start it with "
             "`docker compose --profile lean up -d` (or scripts/docker-up.sh --lean).") from exc
     result["theorems"] = theorem_results(source, result.get("messages", []), result.get("timed_out", False))
+    if any(t["ok"] is False for t in result["theorems"]):
+        result["ok"] = False  # e.g. a `sorry`: compiles, but not proved
     return result

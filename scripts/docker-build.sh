@@ -18,7 +18,8 @@ for a in "$@"; do
   case "$a" in
     server|bridge|both) MODE="$a" ;;
     --lean) LEAN="1" ;;
-    *) die "unexpected arg '$a' (use: [server|bridge|both] [--lean])" ;;
+    --lean-mathlib) LEAN="1"; lean_mathlib_env ;;
+    *) die "unexpected arg '$a' (use: [server|bridge|both] [--lean|--lean-mathlib])" ;;
   esac
 done
 

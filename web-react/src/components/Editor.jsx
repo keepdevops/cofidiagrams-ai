@@ -1,4 +1,4 @@
-// CodeMirror6 wrapper for PlantUML. Imperatively owns an EditorView and keeps it
+// CodeMirror6 wrapper (PlantUML by default; Lean via `language`). Imperatively owns an EditorView and keeps it
 // in sync with the controlled `value` prop without tearing down on every keypress.
 
 import { useEffect, useRef } from 'react';
@@ -34,7 +34,9 @@ const theme = EditorView.theme(
   { dark: true }
 );
 
-export default function Editor({ value, onChange }) {
+// `language`: a CodeMirror LanguageSupport (default PlantUML). `onReady(view)`
+// hands the EditorView to callers that need to move the cursor (e.g. to a line).
+export default function Editor({ value, onChange, language = null, onReady = null }) {
   const hostRef = useRef(null);
   const viewRef = useRef(null);
   const onChangeRef = useRef(onChange);
@@ -55,7 +57,7 @@ export default function Editor({ value, onChange }) {
         bracketMatching(),
         closeBrackets(),
         indentOnInput(),
-        plantuml(),
+        language || plantuml(),
         keymap.of([
           ...closeBracketsKeymap,
           ...defaultKeymap,
@@ -70,6 +72,7 @@ export default function Editor({ value, onChange }) {
     });
     const view = new EditorView({ state, parent: hostRef.current });
     viewRef.current = view;
+    onReady?.(view);
     return () => {
       view.destroy();
       viewRef.current = null;

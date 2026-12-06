@@ -11,7 +11,7 @@ import Split from './components/Split.jsx';
 import EditorBar from './components/EditorBar.jsx';
 import ImageView from './components/ImageView.jsx';
 import { detectFormat, looksLikeProse, docToDescription } from './lib/mdBlocks.js';
-import { openFile, saveFileAs, saveToHandle, supportsFS } from './lib/fileAccess.js';
+import useFileActions from './hooks/useFileActions.js';
 
 // mermaid is ~1.7 MB; load it only when a Mermaid diagram is actually previewed.
 const MermaidView = lazy(() => import('./components/MermaidView.jsx'));
@@ -45,14 +45,8 @@ export default function App() {
   const [pendingGraphImport, setPendingGraphImport] = useState(false);
 
   // File document state.
-  const [fileName, setFileName] = useState('untitled');
-  const [fileHandle, setFileHandle] = useState(null);
-  const [fileFormat, setFileFormat] = useState('source');
-  const [savedText, setSavedText] = useState(() => localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM);
-  const [fileBusy, setFileBusy] = useState(false);
   const [importedImage, setImportedImage] = useState(null); // { url, mime } | null
   const imgUrlRef = useRef(null);
-  const dirty = text !== savedText;
 
   const setStatus = useCallback((t, kind = 'info') => setStatusState({ text: t, kind }), []);
 
@@ -107,91 +101,19 @@ export default function App() {
 
   const serverBase = (server.replace(/\/+$/, '')) || DEFAULT_SERVER;
 
-  // -- file operations -----------------------------------------------------
-  const resetDoc = useCallback(() => {
-    if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    setText('');
-    setSavedText('');
-    setFileName('untitled');
-    setFileHandle(null);
-    showImage(null);
-    setStatus('New document', 'info');
-  }, [dirty, showImage, setStatus]);
+  const {
+    fileName, fileFormat, setFileFormat, fileBusy, dirty, resetDoc, onFileOpen, onFileSave, onFileSaveAs,
+  } = useFileActions({ text, setText, savedInitial: localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM,
+    serverBase, showImage, setStatus });
 
-  const onFileOpen = useCallback(async () => {
-    if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    setFileBusy(true);
-    try {
-      const opened = await openFile();
-      if (!opened) return; // cancelled
-      setFileName(opened.name);
-      setFileHandle(opened.handle);
-      if (opened.image) {
-        // Image with no embedded source: display it, leave the editor empty.
-        setText('');
-        setSavedText('');
-        showImage(opened.image);
-        setStatus(`Opened ${opened.name} (image — no editable source)`, 'ok');
-        return;
-      }
-      showImage(null);
-      setText(opened.source);
-      setSavedText(opened.source);
-      setStatus(`Opened ${opened.name}`, 'ok');
-    } catch (err) {
-      console.error('open failed:', err);
-      setStatus(`Open failed: ${err.message}`, 'error');
-    } finally {
-      setFileBusy(false);
-    }
-  }, [dirty, setStatus]);
-
-  const onFileSaveAs = useCallback(async (fmt, name = fileName) => {
-    if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
-    setFileBusy(true);
-    try {
-      const saved = await saveFileAs(fmt, text, serverBase, name);
-      if (!saved) { setStatus('Save cancelled', 'warn'); return; }
-      setFileHandle(saved.handle);
-      setFileName(saved.name);
-      setFileFormat(saved.format);
-      setSavedText(text);
-      setStatus(saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`, 'ok');
-    } catch (err) {
-      console.error('save-as failed:', err);
-      setStatus(`Save failed: ${err.message}`, 'error');
-    } finally {
-      setFileBusy(false);
-    }
-  }, [text, serverBase, fileName, setStatus]);
-
-  const onFileSave = useCallback(async () => {
-    if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
-    if (!(fileHandle && supportsFS)) { onFileSaveAs(fileFormat); return; }
-    setFileBusy(true);
-    try {
-      await saveToHandle(fileHandle, fileFormat, text, serverBase);
-      setSavedText(text);
-      setStatus(`Saved ${fileName}`, 'ok');
-    } catch (err) {
-      console.error('save failed:', err);
-      setStatus(`Save failed: ${err.message}`, 'error');
-    } finally {
-      setFileBusy(false);
-    }
-  }, [text, fileHandle, fileFormat, serverBase, fileName, onFileSaveAs, setStatus]);
-
-  // Keyboard shortcuts: ⌘/Ctrl+S save, ⌘/Ctrl+⇧S save as, ⌘/Ctrl+O open.
-  useEffect(() => {
-    const onKey = (e) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const k = e.key.toLowerCase();
-      if (k === 's') { e.preventDefault(); e.shiftKey ? onFileSaveAs(fileFormat) : onFileSave(); }
-      else if (k === 'o') { e.preventDefault(); onFileOpen(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onFileSave, onFileSaveAs, onFileOpen, fileFormat]);
+  // Editor "Lean ✦": hand the diagram to Fix / Convert, which converts it (state)
+  // or drafts a state diagram first (flowchart). Taken once, then cleared.
+  const [leanRequest, setLeanRequest] = useState(null);
+  const onLean = useCallback(() => {
+    if (!text.trim()) { setStatus('Nothing to turn into Lean', 'warn'); return; }
+    setLeanRequest({ text });
+    setView('convert');
+  }, [text, setStatus]);
 
   const onFix = useCallback(() => {
     if (!text.trim()) { setStatus('Nothing to fix', 'warn'); return; }
@@ -260,6 +182,7 @@ export default function App() {
       ) : view === 'convert' ? (
         <ConvertPanel
           onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded converted diagram', 'ok'); }}
+          leanRequest={leanRequest} onLeanTaken={() => setLeanRequest(null)}
         />
       ) : (
         <>
@@ -268,6 +191,7 @@ export default function App() {
             onClear={onClearEditor}
             onFix={onFix}
             onGenerate={onGenerate}
+            onLean={onLean}
             running={agent.running}
           />
 

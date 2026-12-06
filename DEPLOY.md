@@ -173,6 +173,12 @@ separately — it is not part of any image. The override's default agent is
 | `LEAN_URL` | `http://lean:8780` | bridge → Lean checker |
 | `LEAN_TOOLCHAIN` | `leanprover/lean4:v4.36.0` | build arg for the `lean` image (pinned) |
 | `LEAN_TIMEOUT` | `120` | seconds per check; a timeout is reported, never a pass |
+| `LEAN_MAX_JOBS` | `2` | concurrent checks in the Lean service |
+| `LEAN_TARGET` | `core` | `mathlib` builds the checker with Mathlib (~7 GB; use `--lean-mathlib`) |
+| `LEAN_IMAGE` | `plantuml-editor-lean:local` | image tag (`--lean-mathlib` uses `…-lean-mathlib:local`) |
+| `LEAN_MEM` | `1g` | Lean service memory limit (`--lean-mathlib`: `8g`) |
+| `MATHLIB_REV` | `v4.36.0` | Mathlib tag; must match `LEAN_TOOLCHAIN` |
+| `LEAN_FIX_MAX_TOKENS` | `4096` | bridge: model tokens per Fix with AI ✦ try (whole file) |
 
 ## Verify
 

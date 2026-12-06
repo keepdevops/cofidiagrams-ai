@@ -67,3 +67,8 @@ export const convert = (text, target, signal) =>
 // seconds, timed_out }. Throws (HTTP 502) when the Lean checker isn't running.
 export const checkLean = (source, signal) =>
   post('/api/lean/check', { source }, signal);
+
+// Model + Lean checker loop on a Lean file. -> { ok, source, candidate, attempts,
+// note, warnings }. Theorem statements can't change; sorry/axiom are refused.
+export const fixLean = (source, signal) =>
+  post('/api/lean/fix', { source }, signal);

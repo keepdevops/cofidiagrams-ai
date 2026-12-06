@@ -62,8 +62,8 @@ class _Bridge:
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
-    def post(self, body: dict) -> tuple[int, dict]:
-        req = urllib.request.Request(self.base + "/api/lean/check", json.dumps(body).encode(),
+    def post(self, body: dict, path: str = "/api/lean/check") -> tuple[int, dict]:
+        req = urllib.request.Request(self.base + path, json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=150) as r:
@@ -90,6 +90,14 @@ class RouteWithoutCheckerTest(unittest.TestCase):
 
     def test_missing_source_is_400(self) -> None:
         self.assertEqual(self.bridge.post({"text": "x"})[0], 400)
+
+    def test_fix_with_checker_down_is_502(self) -> None:
+        status, body = self.bridge.post({"source": "theorem t : True := trivial"}, "/api/lean/fix")
+        self.assertEqual(status, 502)
+        self.assertIn("Lean checker", body["error"])
+
+    def test_fix_missing_source_is_400(self) -> None:
+        self.assertEqual(self.bridge.post({"text": "x"}, "/api/lean/fix")[0], 400)
 
 
 class RouteWithCheckerTest(_LeanTest):

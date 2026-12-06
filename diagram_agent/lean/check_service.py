@@ -92,7 +92,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "not found"})
             return
         try:
-            self._send(200, {"ok": True, "lean": lean_version(self.lean)})
+            self._send(200, {"ok": True, "lean": lean_version(self.lean),
+                             "mathlib": os.getenv("LEAN_MATHLIB") == "1"})
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             logger.error("health: lean unusable: %s", exc)
             self._send(503, {"ok": False, "error": f"lean unusable: {exc}"})

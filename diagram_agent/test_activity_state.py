@@ -122,7 +122,46 @@ class ActivityToStateTest(unittest.TestCase):
         self.assertIn("activity", str(cm.exception))
 
 
+# What the model actually drafted for the user's flowchart before the prompt was
+# tightened: the restart step became a self-loop on Broadcasting.
+SELF_LOOP_DRAFT = """@startuml
+' lean-goal: Broadcasting
+[*] --> PoweringOn
+PoweringOn --> Connecting : poweredOn
+Connecting --> Broadcasting : connected
+Broadcasting --> Connecting : connectionLost
+Broadcasting --> Broadcasting : broadcastingInterrupted
+@enduml"""
+
+
+class PromptTest(unittest.TestCase):
+    def test_prompt_asks_for_own_states_not_self_loops(self) -> None:
+        from diagram_agent import prompts
+        p = prompts.activity_state_prompt(ESP32_ACTIVITY)
+        self.assertIn("its own state", p)
+        self.assertIn("self-loop", p)
+        self.assertIn("Restarting", p)  # the worked example shows a restart as a state
+
+
 class ReviewNotesTest(unittest.TestCase):
+    def test_self_loop_draft_is_flagged_twice_over(self) -> None:
+        notes = "\n".join(review_notes(ESP32_ACTIVITY, SELF_LOOP_DRAFT))
+        self.assertIn("Broadcasting --> Broadcasting : broadcastingInterrupted", notes)
+        self.assertIn("'Restart broadcasting'", notes)   # its verb, restart, is nowhere
+        self.assertNotIn("'Reconnect to WiFi'", notes)   # reconnect ~ Connecting
+        self.assertNotIn("'Check WiFi connection'", notes)  # a check is covered by its subject
+
+    def test_retry_self_loops_are_fine(self) -> None:
+        draft = GOOD_STATE.replace("@enduml", "Connecting --> Connecting : connectTimeout\n@enduml")
+        self.assertFalse(any("Self-loop" in n for n in review_notes(ESP32_ACTIVITY, draft)))
+
+    def test_invented_stop_is_flagged(self) -> None:
+        draft = GOOD_STATE.replace("@enduml", "Broadcasting --> [*] : stop\n@enduml")
+        notes = review_notes(ESP32_ACTIVITY, draft)
+        self.assertTrue(any("can stop" in n and "never stops" in n for n in notes), notes)
+        stops = ESP32_ACTIVITY.replace("@enduml", "stop\n@enduml")
+        self.assertFalse(any("never stops" in n for n in review_notes(stops, draft)))
+
     def test_uncovered_actions_are_listed(self) -> None:
         activity = ESP32_ACTIVITY.replace(":Check WiFi connection;", ":Check WiFi connection;\n:Blink status LED;")
         joined = "\n".join(review_notes(activity, GOOD_STATE))

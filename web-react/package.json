@@ -16,7 +16,9 @@
     "test:designer": "node test/designer.mjs",
     "test:saveas": "node test/saveAs.mjs",
     "test:lean": "node test/lean.mjs",
-    "test:state": "node test/stateDraft.mjs"
+    "test:state": "node test/stateDraft.mjs",
+    "test:lean-editor": "node test/leanEditor.mjs",
+    "test:lean-edit": "node test/leanEdit.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.6",

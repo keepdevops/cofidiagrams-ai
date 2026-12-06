@@ -33,13 +33,15 @@ React (CodeMirror6)  ──/api/*──▶  diagram_agent bridge (:8770)  ──
 
 ### Bridge endpoints (non-streaming JSON)
 
-`POST /api/fix`, `POST /api/generate`, `POST /api/convert`, `POST /api/lean/check`, `GET /api/health`
+`POST /api/fix`, `POST /api/generate`, `POST /api/convert`, `POST /api/lean/check`, `POST /api/lean/fix`, `GET /api/health`
 — served by `diagram_agent/server.py` (default `:8770`), which fronts matrix-safe.
 `/api/convert` takes `target`: `plantuml` | `mermaid` | `lean4` | `state` (activity →
 state diagram via the model, checked by the Lean parser; review notes in `warnings`); replies carry
 `warnings` (for `lean4`, properties of the state machine that don't hold) and, for
 `lean4`, `fixes`: `[{warning, title, diagram, needs_event, default_event}]`, where
 `diagram` is the whole fixed diagram with `⟨event⟩` standing for a name the user types.
+`/api/lean/fix {source}` loops model → guards → Lean (up to `MAX_ITERS`) and returns
+`{ok, source, candidate, attempts, note, warnings}`; nginx allows it 600 s.
 `/api/lean/check {source}` compiles Lean via the `lean` service and returns
 `{ok, theorems: [{name, line, ok, message}], messages, seconds, timed_out}`; it is a
 loud `502` when the service isn't running.
@@ -75,4 +77,6 @@ npm run test:convert  # markdown→diagram + generate-from-text
 npm run test:designer # palette, drag, undo/redo, group/ungroup
 npm run test:lean     # State → Lean 4 (stubbed bridge; LEAN_LIVE=1 adds the real one)
 npm run test:state    # Activity → State (AI) (stubbed; LEAN_LIVE=1 adds the real model)
+npm run test:lean-editor  # Editor Lean ✦ button + Save As ▸ Lean (stubbed; LEAN_LIVE=1 too)
+npm run test:lean-edit    # Open .lean, Fix with AI ✦, Mermaid → Lean (stubbed; LEAN_LIVE=1 too)
 ```

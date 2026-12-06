@@ -22,6 +22,7 @@ for a in "$@"; do
     server|bridge) MODE="$a" ;;
     --llm)   LLM="1" ;;
     --lean)  LEAN="1" ;;
+    --lean-mathlib) die "--lean-mathlib isn't bundled yet (a ~7 GB image); bundle with --lean, or load the mathlib image by hand" ;;
     --build) DO_BUILD="1" ;;
     *) die "unexpected arg '$a' (use: [server|bridge] [--llm] [--lean] [--build])" ;;
   esac

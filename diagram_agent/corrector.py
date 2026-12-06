@@ -19,7 +19,9 @@ from diagram_agent.extract import (
     diagram_from_primed, extract_mermaid, mermaid_looks_valid, normalize_plantuml,
 )
 from diagram_agent.lean import UnsupportedDiagram, state_to_lean
+from diagram_agent.lean.check import check_lean
 from diagram_agent.lean.emit_user_props import HELPER_NAMES
+from diagram_agent.lean.fix_loop import extract_lean, fix_lean
 from diagram_agent.plantuml import ValidationResult
 from diagram_agent.renderers.base import get_validator
 from matrix_client import MatrixSafeClient, MatrixSafeError
@@ -45,6 +47,8 @@ class Settings:
     render_timeout: float = float(os.getenv("RENDER_TIMEOUT", "20"))
     # Lean checker service (diagram_agent/lean/check_service.py; compose profile `lean`).
     lean_url: str = os.getenv("LEAN_URL", "http://127.0.0.1:8780").rstrip("/")
+    # A Lean file is far longer than a diagram: room for the whole fixed file.
+    lean_max_tokens: int = int(os.getenv("LEAN_FIX_MAX_TOKENS", "4096"))
 
 
 @dataclass
@@ -176,6 +180,17 @@ class Corrector:
                 + (f", {len(r.warnings)} warning(s)." if r.warnings else "."))
         return Transcript(True, r.lean, [Attempt(0, r.lean, ValidationResult(True))], note, r.warnings,
                           [f.as_dict() for f in r.fixes])
+
+    def lean_fix(self, source: str) -> dict:
+        """Model + Lean checker loop for a Lean file (lean/fix_loop.py). Raises
+        MatrixSafeError / LeanCheckerError when a service is down (502)."""
+        if not source or not source.strip():
+            raise ValueError("lean_fix() requires non-empty Lean source")
+
+        def ask(prompt: str) -> str | None:
+            return extract_lean(self.client.generate(self.s.agent, prompt, temperature=self.s.temperature,
+                                                     max_tokens=self.s.lean_max_tokens))
+        return fix_lean(source, ask, lambda src: check_lean(src, self.s.lean_url), self.s.max_iters)
 
     # -- internals -----------------------------------------------------------
 

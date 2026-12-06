@@ -87,12 +87,16 @@ services:
     build:
       context: .
       dockerfile: docker/lean.Dockerfile
+      # core (default) or mathlib (~7 GB image, ~6 GB RAM): see the Dockerfile.
+      target: "${LEAN_TARGET:-core}"
       args:
         LEAN_TOOLCHAIN: "${LEAN_TOOLCHAIN:-leanprover/lean4:v4.36.0}"
-    image: plantuml-editor-lean:local
+        MATHLIB_REV: "${MATHLIB_REV:-v4.36.0}"
+    image: "${LEAN_IMAGE:-plantuml-editor-lean:local}"
     expose:
       - "8780"
     environment:
       LEAN_TIMEOUT: "${LEAN_TIMEOUT:-120}"
+      LEAN_MAX_JOBS: "${LEAN_MAX_JOBS:-2}"
     restart: unless-stopped
-    mem_limit: 1g
+    mem_limit: "${LEAN_MEM:-1g}"

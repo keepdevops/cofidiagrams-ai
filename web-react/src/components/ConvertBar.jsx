@@ -88,8 +88,8 @@ export default function ConvertBar({
       </button>
     ) : mode === 'state' ? (
       <button type="button" onClick={runConvert} disabled={busy}
-        title="Ask the model to redraw a flowchart as a state diagram the Lean export accepts; review it before trusting proofs">
-        Draft state diagram ✦
+        title="Ask the model to redraw a flowchart as a state diagram (added to Source) and convert it to Lean; review it before trusting proofs">
+        Draft state + Lean ✦
       </button>
     ) : mode === 'lean' ? (
       <button type="button" onClick={runConvert} disabled={busy}

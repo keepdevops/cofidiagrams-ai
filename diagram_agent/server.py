@@ -14,6 +14,9 @@ Stdlib only. Exposes:
                                                messages, seconds, timed_out}
                       (compiles Lean via the Lean checker service at LEAN_URL;
                        502 if it isn't running: `docker compose --profile lean`)
+  POST /api/lean/fix {source}              -> {ok, source, candidate, attempts, note, warnings}
+                      (model + Lean checker loop; theorem statements may not change
+                       and sorry/axiom/native_decide are refused; 502 if either is down)
   GET  /api/health                         -> {ok, agent, matrix_url}
 
 Every response from fix / generate / convert also carries `target`, `warnings`
@@ -63,13 +66,13 @@ def _is_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-_ROUTES = ("/api/fix", "/api/generate", "/api/convert", "/api/lean/check")
+_ROUTES = ("/api/fix", "/api/generate", "/api/convert", "/api/lean/check", "/api/lean/fix")
 
 
 def _check_body(route: str, body: dict) -> str | None:
     """Validate a POST body against its route's schema; return the problem or None.
     Runs before any model or renderer call, so bad input never costs a round-trip."""
-    if route == "/api/lean/check" and not _is_text(body.get("source")):
+    if route in ("/api/lean/check", "/api/lean/fix") and not _is_text(body.get("source")):
         return "missing 'source' (Lean text)"
     if route in ("/api/fix", "/api/convert") and not _is_text(body.get("text")):
         return "missing 'text'"
@@ -119,6 +122,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             corrector = Corrector(self.settings)
+            if route == "/api/lean/fix":
+                self._send(200, corrector.lean_fix(body["source"]))
+                return
             target = "plantuml"
             if route == "/api/fix":
                 transcript = corrector.fix(body["text"])
@@ -132,6 +138,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, payload)
         except MatrixSafeError as exc:
             logger.error("matrix-safe failure on %s: %s", route, exc)
+            self._send(502, {"error": str(exc)})
+        except LeanCheckerError as exc:
+            logger.error("Lean checker failure on %s: %s", route, exc)
             self._send(502, {"error": str(exc)})
         except ValueError as exc:
             logger.error("Rejected %s: %s", route, exc)

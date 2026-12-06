@@ -51,6 +51,8 @@ jobs:
           node test/designer.mjs
           node test/lean.mjs
           node test/stateDraft.mjs
+          node test/leanEditor.mjs
+          node test/leanEdit.mjs
           node test/saveAs.mjs
           node test/smoke.mjs
           kill $SERVER 2>/dev/null || true
