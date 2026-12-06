@@ -96,6 +96,17 @@ class DiagramFromPrimedTest(unittest.TestCase):
     def test_empty_is_none(self) -> None:
         self.assertIsNone(diagram_from_primed(""))
 
+    def test_restated_leading_fence(self) -> None:
+        # Chat-completions models often restate the primed "```plantuml" fence
+        # instead of continuing after it; that must not read as an empty body.
+        raw = "```plantuml\n@startuml\nclass Book\nBook --> Author\n@enduml\n```"
+        self.assertEqual(diagram_from_primed(raw),
+                         "@startuml\nclass Book\nBook --> Author\n@enduml")
+
+    def test_restated_fence_without_closer(self) -> None:
+        out = diagram_from_primed("```puml\n@startuml\nA -> B\n```")
+        self.assertEqual(out, "@startuml\nA -> B\n@enduml")
+
 
 if __name__ == "__main__":
     unittest.main()

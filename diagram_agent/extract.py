@@ -12,6 +12,7 @@ logger = logging.getLogger("diagram_agent.extract")
 
 _BLOCK_RE = re.compile(r"@start(\w+)\b.*?@end\1\b", re.IGNORECASE | re.DOTALL)
 _FENCE_RE = re.compile(r"```(?:plantuml|puml|uml)?\s*\n(.*?)```", re.IGNORECASE | re.DOTALL)
+_LEADING_FENCE_RE = re.compile(r"^\s*```(?:plantuml|puml|uml)?[ \t]*\n", re.IGNORECASE)
 _MARKERS = ("->", "-->", "participant ", "class ", "state ", "actor ",
             "component ", "node ", "rectangle ", "package ", "[*]", "[", ":")
 
@@ -182,7 +183,10 @@ def diagram_from_primed(completion: str, opener: str = "@startuml") -> str | Non
     that omit the closing @end... or trail junk (fences, ChatML terminators)."""
     if not completion:
         return None
-    body = completion
+    # Chat-completions models often restate the primed fence ("```plantuml\n")
+    # instead of continuing after it; drop it so the stop-split below doesn't
+    # cut at offset 0 and leave an empty body.
+    body = _LEADING_FENCE_RE.sub("", completion, count=1)
     for stop in ("```", "<|im_end|>", "<|im_start|>"):
         body = body.split(stop)[0]
     body = body.strip()
