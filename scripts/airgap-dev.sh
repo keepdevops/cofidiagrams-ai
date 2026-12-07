@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Run the local dev stack (:5180) FULLY AIR-GAPPED — a local PlantUML renderer
-# replaces the public plantuml.com server for BOTH the bridge's validation oracle
+# serves BOTH the bridge's validation oracle
 # AND the browser preview. No outbound network calls.
 #
 #   scripts/airgap-dev.sh           # start renderer + restart dev stack air-gapped
 #   RENDER_PORT=9090 scripts/airgap-dev.sh
 #
 # Stop:  scripts/stop.sh && docker rm -f plantuml-airgap
+# (with the same AGENT_PORT / WEB_PORT, if you changed them)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -78,6 +79,6 @@ fi
 
 echo
 log "Air-gapped. Renderer: $RENDER_URL  (container '$RENDER_NAME')."
-log "If preview still calls plantuml.com, open the editor's Settings ⚙ and set the"
+log "If preview calls another server, open the editor's Settings ⚙ and set the"
 log "PlantUML server URL to '/plantuml' (a saved value overrides the default)."
-log "Stop: scripts/stop.sh && docker rm -f $RENDER_NAME"
+log "Stop: AGENT_PORT=${AGENT_PORT:-8770} WEB_PORT=${WEB_PORT:-5180} scripts/stop.sh && docker rm -f $RENDER_NAME"

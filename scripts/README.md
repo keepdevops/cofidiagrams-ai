@@ -25,7 +25,7 @@ adds the Lean checker for Check with Lean.
 | `scripts/test-renderers.sh [server\|bridge\|both]` | Renderer conformance matrix (build + assert contract). |
 | `scripts/airgap-bundle.sh [server\|bridge] [--llm] [--lean] [--build]` | Pack images + compose (egress-locked) + run.sh into one portable `dist/*.tar.gz` for an offline host. |
 | `scripts/lean-smoke.py` | End-to-end Lean check against a running stack (ESP32 ✅, broken machine ❌). |
-| `scripts/airgap-dev.sh` | Run the **host** dev stack (`:5180`) air-gapped: a local PlantUML renderer container replaces plantuml.com for preview + validation. |
+| `scripts/airgap-dev.sh` | Run the **host** dev stack (`:5180`) air-gapped: starts the local PlantUML renderer container, then restarts the stack against it. |
 
 ```bash
 scripts/docker-up.sh bridge          # build + run, open http://localhost:8088/
@@ -40,8 +40,9 @@ scripts/airgap-bundle.sh bridge --build   # one portable offline tarball (see ..
 
 | Script | What it does |
 |---|---|
-| `scripts/start.sh` | Checks matrix-safe, starts the bridge + web frontend (reusing any already up), opens the browser. |
-| `scripts/stop.sh` | Stops the bridge + web (leaves matrix-safe alone). |
+| `scripts/start.sh` | Checks matrix-safe and the local renderer, starts the bridge + web frontend (reusing any already up), opens the browser. |
+| `scripts/stop.sh` | Stops the bridge + web that `start.sh` launched for `AGENT_PORT` / `WEB_PORT` (leaves matrix-safe alone). |
+| `scripts/test-start-stop.sh` | Start/stop lifecycle test on spare ports. |
 | `scripts/status.sh` | Prints UP/DOWN for matrix-safe, bridge, and web. |
 
 ## Usage
@@ -54,7 +55,8 @@ scripts/stop.sh         # shut the bridge + web down
 
 Start **matrix-safe** itself first (separate project on `:8765`) — the editor
 loads without it, but **Fix ✦ / Generate ✦** need it. Live preview works
-regardless (renders via the PlantUML server).
+regardless (renders on the local PlantUML server; `scripts/airgap-dev.sh` starts one).
+Nothing is ever sent to a public PlantUML server.
 
 ## Config (env overrides)
 
@@ -64,7 +66,8 @@ regardless (renders via the PlantUML server).
 | `AGENT_PORT` | `8770` | diagram-agent bridge port |
 | `WEB_PORT` | `5180` | frontend port (5173 is often matrix-safe's own UI) |
 | `DIAGRAM_AGENT` | `local-coder-14b.json` | matrix-safe agent used for Fix/Generate |
-| `PLANTUML_SERVER` | `https://www.plantuml.com/plantuml` | render/validate server |
+| `PLANTUML_SERVER` | `http://127.0.0.1:8079` | bridge render/validate server |
+| `PLANTUML_PROXY` | `$PLANTUML_SERVER` | where Vite sends preview requests |
 | `OPEN_BROWSER` | `1` | set `0` to skip auto-opening the browser |
 
 Example: `WEB_PORT=5200 DIAGRAM_AGENT=refactor.json scripts/start.sh`

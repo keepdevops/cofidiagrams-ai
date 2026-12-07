@@ -7,8 +7,8 @@ import { plantumlProxy } from './vite.proxy.js';
 // stays out of the way. (matrix-safe itself runs on :8765; the bridge fronts it.)
 const AGENT = process.env.AGENT_URL || 'http://127.0.0.1:8770';
 // Always proxy /plantuml so preview <img src="/plantuml/svg/…"> is a real SVG,
-// not Vite's SPA index.html. Default target is plantuml.com; airgap-dev.sh sets
-// PLANTUML_PROXY to a local plantuml-server (prefix stripped — see vite.proxy.js).
+// not Vite's SPA index.html. The target is always a local plantuml-server
+// (PLANTUML_PROXY, default :8079; see vite.proxy.js).
 
 const proxy = {
   '/api': {

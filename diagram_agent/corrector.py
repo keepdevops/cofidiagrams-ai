@@ -33,7 +33,7 @@ logger = logging.getLogger("diagram_agent.corrector")
 class Settings:
     agent: str = os.getenv("DIAGRAM_AGENT", "local-coder-14b.json")
     plantuml_server: str = os.getenv(
-        "PLANTUML_SERVER", "https://www.plantuml.com/plantuml"
+        "PLANTUML_SERVER", "http://127.0.0.1:8079"  # local only; never a public server
     ).rstrip("/")
     matrix_url: str = os.getenv("MATRIX_SAFE_URL", "http://127.0.0.1:8765").rstrip("/")
     # Pluggable validator backend (see diagram_agent/renderers): 'server' today;

@@ -30,7 +30,7 @@ function setStatus(text, kind = 'info') {
 
 function serverBase() {
   const raw = (els.serverInput.value || '').trim().replace(/\/+$/, '');
-  return raw || 'https://www.plantuml.com/plantuml';
+  return raw || 'http://127.0.0.1:8079';
 }
 
 function imageUrl(format, encoded) {
@@ -202,7 +202,7 @@ function init() {
   populateExamples();
   els.editor.value = localStorage.getItem(STORAGE_KEY) || DEFAULT_DIAGRAM;
   els.serverInput.value =
-    localStorage.getItem(SERVER_KEY) || 'https://www.plantuml.com/plantuml';
+    localStorage.getItem(SERVER_KEY) || 'http://127.0.0.1:8079';
 
   els.editor.addEventListener('input', scheduleRender);
   els.editor.addEventListener('keydown', handleTab);
