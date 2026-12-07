@@ -6,7 +6,7 @@ Mermaid renders client-side; PlantUML renders via a **selectable renderer module
 ```
 frontend (nginx, :8088) ── /api/ ──▶ bridge (diagram-agent)
         │                                   │  Fix / Generate
-        └── /plantuml/ ──▶ render engine     └──▶ matrix-safe (optional LLM)
+        └── /plantuml/ ──▶ render engine     └──▶ llama.cpp (--profile llm)
 ```
 
 ## Renderer modules
@@ -34,7 +34,7 @@ docker compose --profile render-server up -d
 docker compose -f docker-compose.yml -f docker-compose.bridge.yml up -d --build
 ```
 
-Open http://localhost:8088. Add `--profile llm` to either to enable Fix/Generate,
+Open http://localhost:8088. Add `--profile llm` (with `MODEL_DIR` set) to either to enable Fix/Generate,
 and `--profile lean` for Check with Lean (see [Lean checker](#lean-checker)).
 
 ## Going offline
@@ -44,7 +44,7 @@ On a machine **with** network, build/pull, then bundle images to a tarball:
 ```bash
 # server mode bundle (include the LLM image too if you use it):
 MODE=server RENDER_IMAGE=plantuml/plantuml-server:jetty-v1.2026.6 \
-  MATRIX_SAFE_IMAGE=matrix-safe:local docker/save-images.sh
+  LLM=1 docker/save-images.sh
 
 # bridge mode bundle:
 MODE=bridge docker/save-images.sh
@@ -79,9 +79,8 @@ docker compose -f docker-compose.yml -f docker-compose.airgap.yml \
                --profile render-server up -d
 ```
 
-On an internal network the default **host** LLM (`host.docker.internal`) is
-unreachable, so add the in-container LLM for AI features:
-`-f docker-compose.container-llm.yml --profile llm`.
+For AI features add `--profile llm` and set `MODEL_DIR`. (A model server on the
+host, `host.docker.internal`, is unreachable from the internal network.)
 
 ### One-command bundle
 
@@ -94,8 +93,7 @@ lockdown overlay) + `.env` + a generated `run.sh`/`stop.sh` — into a single
 # on the connected build host:
 scripts/airgap-bundle.sh bridge --build          # build, then bundle (bridge mode)
 scripts/airgap-bundle.sh server                  # server mode (images already built)
-MATRIX_SAFE_IMAGE=matrix-safe:local \
-  scripts/airgap-bundle.sh bridge --llm          # include the in-container LLM image
+scripts/airgap-bundle.sh bridge --llm            # include llama.cpp (~300 MB image)
 scripts/airgap-bundle.sh bridge --lean           # include the Lean checker image (~1 GB)
 
 # on the air-gapped host:
@@ -124,41 +122,43 @@ Offline: `scripts/airgap-bundle.sh <mode> --lean`, or `LEAN=1 docker/save-images
 
 ## LLM for Fix / Generate
 
-Without an LLM the editor still loads and previews; **Fix/Generate return a loud
-`502`** (never silently fail). There are two ways to provide the LLM.
+The editor has its own agent (`diagram_agent/engine/`) that drives llama.cpp. It
+needs only a folder of `.gguf` files: set `MODEL_DIR`. Subfolders are searched and
+become headings in the model list (⚙ Settings); one model is loaded at a time.
+Weights are **mounted read-only, never baked into an image**. Without a model the
+editor still loads and previews; **Fix/Generate return a loud `502`**.
 
-### Default — host Metal (fast, macOS)
-
-The compose default points the bridge at a `matrix-safe` running **natively on the
-host** (`MATRIX_SAFE_URL=http://host.docker.internal:8765`, `DIAGRAM_AGENT=local-coder-14b.json`).
-macOS Docker has **no Metal GPU passthrough**, so this host process is the only way
-to get GPU-accelerated inference; Docker Desktop proxies `host.docker.internal` to
-the host even when matrix-safe binds `127.0.0.1`. Just run the normal quick start —
-no `--profile llm`:
+### In a container (CPU — works air-gapped)
 
 ```bash
-# matrix-safe must be running on the host at :8765 (its own project / dev stack)
-docker compose --profile render-server up -d
+MODEL_DIR=/data/models docker compose --profile render-server --profile llm up -d --build
+# or: MODEL_DIR=/data/models scripts/docker-up.sh server --llm
 ```
 
-Measured: 14B Generate **≈ 7 s** (host Metal) vs ≈ 70 s (in-container CPU).
+`llm-preset` lists the models and exits; `llm` (llama.cpp, pinned by digest) serves
+them on the internal port 8790. Give Docker enough memory for the model: the
+default VM size is too small for 14B models. Links inside `MODEL_DIR` that point
+outside it do not resolve in the container. Restart after adding models.
 
-### Self-contained in-container LLM (CPU — Linux / air-gapped)
+### On the host's GPU (macOS)
 
-For a host with no native matrix-safe, run the in-container backend
-(`llama_cpp_python`, CPU). `matrix-safe` is built by its own project; weights are
-**mounted, never baked in**:
+macOS Docker has no GPU. Run `scripts/start.sh` on the host (it starts
+`llama-server` on `127.0.0.1:8790`), then start the stack **without** `--profile llm`:
+
+```bash
+LLAMA_URL=http://host.docker.internal:8790 docker compose --profile render-server up -d
+```
+
+### matrix-safe instead
+
+`DIAGRAM_ENGINE=matrix-safe` with `MATRIX_SAFE_URL` (a native matrix-safe on the
+host), or run its image in a container (built by its own project):
 
 ```bash
 MATRIX_SAFE_IMAGE=matrix-safe:local MODEL_DIR=/data/models \
   docker compose -f docker-compose.yml -f docker-compose.container-llm.yml \
-    --profile render-server --profile llm up -d
+    --profile render-server --profile matrix-safe up -d
 ```
-
-Transfer the weights directory (`MODEL_DIR`, mounted read-only at `/models`)
-separately — it is not part of any image. The override's default agent is
-`docker-coder-14b.json` (`docker-gemma2b.json` for a small/fast option); rebuild
-`matrix-safe:local` after editing its `config/agents/*` (the image bakes them in).
 
 ## Configuration (`.env`)
 
@@ -168,7 +168,13 @@ separately — it is not part of any image. The override's default agent is
 | `RENDER_IMAGE` | `plantuml/plantuml-server:jetty-v1.2026.6` | server mode, pinned; or `yuzutech/kroki` |
 | `RENDER_PROXY_PASS` | `http://render:8080/` | nginx → render (kroki: `http://render:8000`) |
 | `PLANTUML_SERVER` | `http://render:8080` | bridge validator target (kroki: `…:8000/plantuml`) |
-| `MATRIX_SAFE_URL` | `http://matrix-safe:8765` | LLM backend |
+| `MODEL_DIR` | `./models` | folder of `.gguf` files for `--profile llm` |
+| `DIAGRAM_MODEL` | `qwen2.5-coder-7b-instruct-q4_k_m` | default model (file name); the only model is used if it is absent |
+| `LLAMA_URL` | `http://llm:8790` | where the bridge finds llama.cpp |
+| `LLAMA_CTX` | `8192` | context size per model |
+| `LLAMA_IMAGE` | pinned digest | llama.cpp server image |
+| `DIAGRAM_ENGINE` | `builtin` | or `matrix-safe` |
+| `MATRIX_SAFE_URL` | `http://host.docker.internal:8765` | only with `matrix-safe` |
 | `VITE_MERMAID_SECURITY` | `strict` | frontend build arg; `loose` allows HTML labels/clicks |
 | `LEAN_URL` | `http://lean:8780` | bridge → Lean checker |
 | `LEAN_TOOLCHAIN` | `leanprover/lean4:v4.36.0` | build arg for the `lean` image (pinned) |

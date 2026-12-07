@@ -10,7 +10,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends default-jre-headless graphviz \
  && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --create-home --uid 10001 bridge
+RUN useradd --create-home --uid 10001 bridge \
+ && install -d -o bridge -g bridge /preset /home/bridge/.cofidiagrams
 WORKDIR /app
 
 COPY diagram_agent/ ./diagram_agent/

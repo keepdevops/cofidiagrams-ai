@@ -7,14 +7,18 @@
 #                 docker compose --profile render-server pull   # pull render image
 #   bridge mode:  docker compose -f docker-compose.yml -f docker-compose.bridge.yml build
 #
-# Select what to bundle with MODE (server|bridge|both), the optional LLM image, and
+# Select what to bundle with MODE (server|bridge|both), LLM=1 for llama.cpp (the
+# built-in agent) or MATRIX_SAFE_IMAGE for matrix-safe, and
 # LEAN=1 for the Lean checker (build it first: docker compose --profile lean build lean).
 set -euo pipefail
 
 OUT="${OUT:-plantuml-editor-images.tar}"
 MODE="${MODE:-both}"
 RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"  # server mode only
-MATRIX_SAFE_IMAGE="${MATRIX_SAFE_IMAGE:-}"                       # set to include the LLM
+MATRIX_SAFE_IMAGE="${MATRIX_SAFE_IMAGE:-}"                       # set to include matrix-safe
+LLM="${LLM:-}"                                                   # 1 = include llama.cpp
+LLAMA_IMAGE="${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp@sha256:fd349ea1bebb5b2eb1e31987260d955261d6c9f2d72bf7768d7922e76f0dcb1a}"
+LLM_TAG="plantuml-editor-llm:local"  # a digest does not survive save/load; a tag does
 LEAN="${LEAN:-}"                                                 # 1 = include the Lean checker
 LEAN_IMAGE="${LEAN_IMAGE:-plantuml-editor-lean:local}"
 
@@ -27,6 +31,16 @@ case "$MODE" in
   *) echo "ERROR: MODE must be server|bridge|both (got '$MODE')" >&2; exit 2 ;;
 esac
 [[ -n "$MATRIX_SAFE_IMAGE" ]] && IMAGES+=("$MATRIX_SAFE_IMAGE")
+case "$LLM" in
+  1)
+    if [[ "$LLAMA_IMAGE" != "$LLM_TAG" ]]; then
+      docker tag "$LLAMA_IMAGE" "$LLM_TAG" \
+        || { echo "ERROR: llama.cpp image not found locally: docker pull $LLAMA_IMAGE" >&2; exit 1; }
+    fi
+    IMAGES+=("$LLM_TAG") ;;
+  ""|0) ;;
+  *) echo "ERROR: LLM must be 1 or empty (got '$LLM')" >&2; exit 2 ;;
+esac
 case "$LEAN" in
   1) IMAGES+=("$LEAN_IMAGE") ;;
   ""|0) ;;

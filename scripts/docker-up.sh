@@ -3,7 +3,7 @@
 #
 #   scripts/docker-up.sh               # server mode (default)
 #   scripts/docker-up.sh bridge        # bridge mode (no external render image)
-#   scripts/docker-up.sh server --llm  # also start the matrix-safe LLM (Fix/Generate)
+#   scripts/docker-up.sh server --llm  # also start llama.cpp (Fix/Generate; needs MODEL_DIR)
 #   scripts/docker-up.sh --lean        # also start the Lean checker (Check with Lean)
 #
 # Env: WEB_PORT (default 8088). Reads .env for engine/LLM settings.
@@ -36,7 +36,7 @@ log "Waiting for the editor at $URL ..."
 if wait_http "$URL" 60; then
   log "Editor is up:  $URL"
   log "Health:        ${URL%/}/api/health"
-  [ -n "$LLM" ] || log "(Fix/Generate need the LLM — re-run with --llm once matrix-safe is set up.)"
+  [ -n "$LLM" ] || log "(Fix/Generate need a model — set MODEL_DIR and re-run with --llm.)"
   [ -n "$LEAN" ] || log "(Check with Lean needs the Lean checker — re-run with --lean.)"
 else
   warn "Editor did not respond in time. Check: docker compose $ARGS logs"

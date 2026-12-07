@@ -6,11 +6,11 @@
 #
 #   scripts/airgap-bundle.sh                  # bridge mode (self-contained jar), no LLM
 #   scripts/airgap-bundle.sh server           # external render image (bundled too)
-#   scripts/airgap-bundle.sh bridge --llm     # + in-container matrix-safe (CPU) image
+#   scripts/airgap-bundle.sh bridge --llm     # + llama.cpp (CPU) for Fix / Generate
 #   scripts/airgap-bundle.sh bridge --lean    # + Lean checker ("Check with Lean")
 #   scripts/airgap-bundle.sh --build server   # (re)build/pull images before bundling
 #
-# Env: MATRIX_SAFE_IMAGE (LLM image tag to bundle when --llm), RENDER_IMAGE,
+# Env: LLAMA_IMAGE (llama.cpp image to bundle when --llm), RENDER_IMAGE,
 #      WEB_PORT, OUT_DIR (default ./dist).
 set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_docker-common.sh"
@@ -29,9 +29,6 @@ for a in "$@"; do
 done
 
 command -v docker >/dev/null 2>&1 || die "docker is required."
-[ -n "$LLM" ] && [ -z "${MATRIX_SAFE_IMAGE:-}" ] \
-  && die "--llm needs MATRIX_SAFE_IMAGE=<tag> (the matrix-safe image to bundle)."
-
 RENDER_IMAGE="${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist}"
 STAMP="$(date +%Y%m%d)"
@@ -40,7 +37,6 @@ BUNDLE="plantuml-editor-airgap-${MODE}${LLM:+-llm}${LEAN:+-lean}-${STAMP}"
 # Compose files for this mode (base → mode override → llm → airgap overlay last).
 COMPOSE=(-f docker-compose.yml)
 [ "$MODE" = "bridge" ] && COMPOSE+=(-f docker-compose.bridge.yml)
-[ -n "$LLM" ]          && COMPOSE+=(-f docker-compose.container-llm.yml)
 COMPOSE+=(-f docker-compose.airgap.yml)
 
 PROFILES=()
@@ -60,6 +56,11 @@ if [ -n "$DO_BUILD" ]; then
     docker compose "${COMPOSE[@]}" ${PROFILES[@]+"${PROFILES[@]}"} pull render \
       || warn "Could not pull the render image (offline?). Ensure it exists locally."
   fi
+  if [ -n "$LLM" ]; then
+    log "Pulling the llama.cpp image ..."
+    docker compose "${COMPOSE[@]}" ${PROFILES[@]+"${PROFILES[@]}"} pull llm \
+      || warn "Could not pull llama.cpp (offline?). Ensure it exists locally."
+  fi
 fi
 
 # 2. Stage the bundle.
@@ -71,16 +72,19 @@ mkdir -p "$DEST"
 # 2a. Export the images into the bundle (reuses the existing exporter; it fails
 #     loudly if any image is missing locally).
 log "Saving images -> $BUNDLE/images.tar ..."
-OUT="$DEST/images.tar" MODE="$MODE" RENDER_IMAGE="$RENDER_IMAGE" LEAN="$LEAN" \
-  ${MATRIX_SAFE_IMAGE:+MATRIX_SAFE_IMAGE="$MATRIX_SAFE_IMAGE"} \
+OUT="$DEST/images.tar" MODE="$MODE" RENDER_IMAGE="$RENDER_IMAGE" LEAN="$LEAN" LLM="$LLM" \
   docker/save-images.sh
 
 # 2b. Compose files + env (compose auto-loads ./.env from the bundle dir).
 cp docker-compose.yml "$DEST/"
 [ "$MODE" = "bridge" ] && cp docker-compose.bridge.yml "$DEST/"
-[ -n "$LLM" ]          && cp docker-compose.container-llm.yml "$DEST/"
 cp docker-compose.airgap.yml "$DEST/"
 if [ -f .env ]; then cp .env "$DEST/.env"; else cp .env.example "$DEST/.env"; fi
+if [ -n "$LLM" ]; then  # the loaded image is known by this tag, not by its digest
+  grep -v '^LLAMA_IMAGE=' "$DEST/.env" > "$DEST/.env.new" || true
+  printf '\nLLAMA_IMAGE=plantuml-editor-llm:local\n' >> "$DEST/.env.new"
+  mv "$DEST/.env.new" "$DEST/.env"
+fi
 
 # 2c. Bake the exact compose/profile flags into run.sh / stop.sh so the offline
 #     host needs no flags. `up` reuses the loaded images (no build context needed).

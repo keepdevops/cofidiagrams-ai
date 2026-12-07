@@ -65,4 +65,5 @@ class LlamaHttp:
 
     def _unreachable(self, exc: Exception) -> EngineError:
         logger.error("llama-server unreachable at %s: %s", self.url, exc)
-        return EngineError(f"The model server is not running at {self.url}. Start it with scripts/start.sh.")
+        return EngineError(f"The model server is not running at {self.url}. Start it with "
+                           "scripts/start.sh (Docker: scripts/docker-up.sh --llm).")

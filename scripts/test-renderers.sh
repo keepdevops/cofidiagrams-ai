@@ -87,7 +87,8 @@ detect_running_stack() {
   for f in ${files//,/ }; do ORIG_ARGS+=" -f $f"; done
   local svcs; svcs="$(docker compose ps --status running --format '{{.Service}}' 2>/dev/null)"
   grep -qx render <<<"$svcs" && profiles+=" --profile render-server"
-  grep -qx matrix-safe <<<"$svcs" && profiles+=" --profile llm"
+  grep -qx matrix-safe <<<"$svcs" && profiles+=" --profile matrix-safe"
+  grep -qx llm <<<"$svcs" && profiles+=" --profile llm"
   grep -qx lean <<<"$svcs" && profiles+=" --profile lean"
   ORIG_ARGS+="$profiles"
   echo "NOTE: a stack is already running (services: $(echo $svcs))."

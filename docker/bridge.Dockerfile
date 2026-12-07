@@ -3,7 +3,8 @@
 FROM python:3.12-slim
 
 # Run as a non-root user.
-RUN useradd --create-home --uid 10001 bridge
+RUN useradd --create-home --uid 10001 bridge \
+ && install -d -o bridge -g bridge /preset /home/bridge/.cofidiagrams
 WORKDIR /app
 
 # Only the bridge's own source — no jar, no node_modules (see .dockerignore).

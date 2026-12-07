@@ -3,7 +3,7 @@
 # image — the strongest air-gap story (reproducible from this repo's jar).
 #
 #   docker compose -f docker-compose.yml -f docker-compose.bridge.yml up -d
-#   (add --profile llm for AI Fix/Generate)
+#   (add --profile llm and set MODEL_DIR for AI Fix/Generate)
 services:
   bridge:
     build:
@@ -17,6 +17,9 @@ services:
       # Fix-loop validator talks to the in-container picoweb.
       PLANTUML_SERVER: "http://127.0.0.1:8080"
     mem_limit: 1g  # this container also runs the JVM picoweb + Graphviz
+
+  llm-preset:
+    image: plantuml-editor-bridge-jar:local
 
   frontend:
     environment:

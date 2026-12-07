@@ -88,6 +88,7 @@ class ClientTest(unittest.TestCase):
         h = self.client("http://127.0.0.1:1").health()
         self.assertFalse(h["ready"])
         self.assertIn("scripts/start.sh", h["problem"])
+        self.assertIn("--llm", h["problem"])  # how it is started under Docker
 
 
 class ScanTest(unittest.TestCase):

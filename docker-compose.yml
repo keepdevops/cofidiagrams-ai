@@ -2,7 +2,8 @@
 #
 #   Core (always):     frontend (nginx) + bridge (diagram-agent)
 #   Profile render-server: a PlantUML render service (plantuml-server or kroki)
-#   Profile llm:           the matrix-safe LLM backend (Fix / Generate)
+#   Profile llm:           llama.cpp for the built-in agent (Fix / Generate)
+#   Profile matrix-safe:   a matrix-safe backend instead (docker-compose.container-llm.yml)
 #   Profile lean:          the Lean checker ("Check with Lean" in Fix / Convert)
 #
 # Typical offline start:
@@ -42,19 +43,23 @@ services:
       # Validation oracle target. plantuml-server -> http://render:8080
       #                            kroki           -> http://render:8000/plantuml
       PLANTUML_SERVER: "${PLANTUML_SERVER:-http://render:8080}"
-      # Default LLM = the HOST's Metal-accelerated matrix-safe (macOS Docker has
-      # no in-container GPU, so the in-container LLM is CPU-only/slow). Docker
-      # Desktop proxies host.docker.internal to the host even when matrix-safe
-      # binds 127.0.0.1. For a self-contained in-container CPU LLM instead (e.g.
-      # a Linux/air-gapped host with no host matrix-safe), add
-      #   -f docker-compose.container-llm.yml --profile llm
+      # The built-in agent talks to the `llm` service (--profile llm; CPU only:
+      # macOS Docker has no GPU). For the host's GPU instead, run scripts/start.sh
+      # there and set LLAMA_URL=http://host.docker.internal:8790.
+      DIAGRAM_ENGINE: "${DIAGRAM_ENGINE:-builtin}"
+      LLAMA_URL: "${LLAMA_URL:-http://llm:8790}"
+      LLAMA_RUN_DIR: "/preset"  # the model list llm-preset wrote (for headings)
+      DIAGRAM_MODEL: "${DIAGRAM_MODEL:-}"
+      # Only with DIAGRAM_ENGINE=matrix-safe:
       MATRIX_SAFE_URL: "${MATRIX_SAFE_URL:-http://host.docker.internal:8765}"
-      # Host's Metal config (llama_cpp_binary -> host llama-server, GPU).
-      DIAGRAM_AGENT: "${DIAGRAM_AGENT:-local-coder-14b.json}"
+      DIAGRAM_AGENT: "${DIAGRAM_AGENT:-}"
       # Lean checker (profile `lean`). Without it, Check with Lean answers a loud 502.
       LEAN_URL: "${LEAN_URL:-http://lean:8780}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - "llm-preset:/preset:ro"
+      - "history:/home/bridge/.cofidiagrams"
     restart: unless-stopped
     # Lean in server/client modes (stdlib Python). The bridge override raises this
     # because that mode also runs the JVM picoweb in this container.
@@ -69,8 +74,47 @@ services:
     restart: unless-stopped
     mem_limit: 1g  # JVM + Graphviz
 
-  matrix-safe:
+  # Lists the model files for llama.cpp's router, then exits.
+  llm-preset:
     profiles: ["llm"]
+    image: plantuml-editor-bridge:local
+    pull_policy: never  # built by the `bridge` service
+    entrypoint: ["python", "-m", "diagram_agent.engine.ui"]
+    command: ["preset", "--out", "/preset/models.ini"]
+    environment:
+      MODEL_DIR: "/models"
+      LLAMA_CTX: "${LLAMA_CTX:-8192}"
+    volumes:
+      - "${MODEL_DIR:-./models}:/models:ro"
+      - "llm-preset:/preset"
+    network_mode: none
+
+  llm:
+    profiles: ["llm"]
+    # Pinned by digest, like the other images are by version.
+    image: "${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp@sha256:fd349ea1bebb5b2eb1e31987260d955261d6c9f2d72bf7768d7922e76f0dcb1a}"
+    command: ["--models-preset", "/preset/models.ini", "--models-max", "1", "--offline",
+              "--host", "0.0.0.0", "--port", "8790"]
+    user: "10001:10001"
+    environment:
+      HOME: "/tmp"
+    expose:
+      - "8790"
+    volumes:
+      - "${MODEL_DIR:-./models}:/models:ro"
+      - "llm-preset:/preset:ro"
+    depends_on:
+      llm-preset:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8790/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+    restart: unless-stopped
+
+  matrix-safe:
+    profiles: ["matrix-safe"]
     # Image built/published by the separate matrix-safe project. Weights are
     # mounted, never baked in, so this stays out of the editor's own images.
     image: "${MATRIX_SAFE_IMAGE:-matrix-safe:local}"
@@ -100,3 +144,7 @@ services:
       LEAN_MAX_JOBS: "${LEAN_MAX_JOBS:-2}"
     restart: unless-stopped
     mem_limit: "${LEAN_MEM:-1g}"
+
+volumes:
+  llm-preset:
+  history:  # which model did what (history.jsonl); no diagram text

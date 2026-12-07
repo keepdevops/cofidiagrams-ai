@@ -2,7 +2,7 @@
 #
 # Two networks:
 #   airgap-lan  (internal: true)  — no route to the internet. The content-handling
-#                                   services (bridge, render, matrix-safe LLM) live
+#                                   services (bridge, render, the model server) live
 #                                   here ONLY, so they physically cannot egress.
 #   airgap-edge (bridge)          — carries the frontend's published port (a single
 #                                   internal network can't publish a host port on
@@ -25,8 +25,8 @@
 #     docker compose -f docker-compose.yml -f docker-compose.airgap.yml \
 #                    --profile render-server up -d
 #
-#   + AI Fix/Generate (in-container matrix-safe, CPU; mount weights via MODEL_DIR):
-#     … -f docker-compose.container-llm.yml --profile llm
+#   + AI Fix/Generate (in-container llama.cpp, CPU; mount weights via MODEL_DIR):
+#     … --profile llm
 #
 #   + Check with Lean (toolchain baked into the image; no egress needed):
 #     … --profile lean
@@ -47,6 +47,8 @@ services:
   bridge:
     networks: [airgap-lan]
   render:
+    networks: [airgap-lan]
+  llm:
     networks: [airgap-lan]
   matrix-safe:
     networks: [airgap-lan]
