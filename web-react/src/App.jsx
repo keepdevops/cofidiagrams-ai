@@ -119,7 +119,7 @@ export default function App() {
   const serverBase = (server.replace(/\/+$/, '')) || DEFAULT_SERVER;
 
   const {
-    fileName, fileFormat, setFileFormat, fileBusy, dirty, resetDoc, onFileOpen, onOpenPage, onFileSave, onFileSaveAs,
+    fileName, fileFormat, setFileFormat, fileBusy, dirty, resetDoc, onFileOpen, onOpenPage, onDrawNavigation, onFileSave, onFileSaveAs,
     onFilePrint,
   } = useFileActions({ text, setText, savedInitial: localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM,
     serverBase, showImage, setStatus });
@@ -254,7 +254,7 @@ export default function App() {
                 <Editor value={text} onChange={onEditText} />
               </div>
               {importedImage?.html ? (
-                <HtmlView html={importedImage.html} name={importedImage.name} />
+                <HtmlView page={importedImage} busy={fileBusy} onDrawNavigation={onDrawNavigation} />
               ) : importedImage ? (
                 <ImageView image={importedImage} name={fileName} />
               ) : detectFormat(text) === 'mermaid' ? (

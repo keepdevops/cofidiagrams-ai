@@ -29,7 +29,7 @@
     "test:lean-editor": "node test/leanEditor.mjs",
     "test:lean-edit": "node test/leanEdit.mjs",
     "test:models": "node test/modelPicker.mjs",
-    "test:html-page": "node test/assetPaths.mjs && node test/htmlPage.mjs"
+    "test:html-page": "node test/assetPaths.mjs && node test/navDiagram.mjs && node test/htmlPage.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.6",

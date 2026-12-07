@@ -50,7 +50,9 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   checker is core Lean (~1 GB).
 - **Open web page** — File ▾ → Open web page… shows a folder's `index.html` with its
   CSS and images in the preview. Its scripts don't run and nothing is fetched from
-  outside (`npm run test:html-page`).
+  outside (`npm run test:html-page`). **Navigation → diagram** then draws which page
+  links to which as a state diagram, ready for **Lean ✦** (reachable, no dead ends,
+  always a way back to the start). Script navigation and the Back button aren't counted.
 - **Graph** and **Code** views — interactive graph editing and code→diagram.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.

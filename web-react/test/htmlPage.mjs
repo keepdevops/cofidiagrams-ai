@@ -32,6 +32,11 @@ write('site/index.html', `<!doctype html><html><head><meta http-equiv="refresh" 
 <script>localStorage.setItem('pwned','script'); document.body.append('SCRIPT RAN')</script></body></html>`);
 write('blank/index.html', '<!doctype html><title>app</title><div id="root"></div><script src="/main.js"></script>');
 write('none/readme.txt', 'no page here');
+write('nav/index.html', '<a href="about.html">About us</a> <a href="contact.html"><img src="x.png" alt="Contact"></a>');
+write('nav/about.html', '<meta http-equiv="refresh" content="30; url=index.html">');
+write('nav/contact.html', '<form action="thanks.html"><button>Send it</button></form><script>location="about.html"</script>');
+write('nav/thanks.html', '<p>Thanks</p>');
+write('nav/node_modules/x/index.html', '<p>not part of the site</p>');
 
 const browser = await chromium.launch({ ...(channel ? { channel } : {}), headless: true });
 const page = await browser.newPage({ viewport: { width: 1300, height: 800 } });
@@ -84,6 +89,18 @@ try {
   await openFolder('blank');
   await statusWith('empty without its scripts');
   check(await status.getAttribute('data-kind') === 'warn', 'a page that needs scripts warns instead of showing blank');
+
+  await openFolder('nav');
+  await statusWith('Showing nav/index.html');
+  await page.getByRole('button', { name: 'Navigation → diagram' }).click();
+  await page.locator('iframe.page-frame').waitFor({ state: 'detached', timeout: 5000 });
+  const drawn = await page.locator('.editor-pane .cm-content').innerText();
+  const arrows = drawn.split('\n').filter((l) => l.includes('-->'));
+  const wanted = ['[*] --> index', 'about --> index : go_index', 'contact --> thanks : Send_it',
+    'index --> about : About_us', 'index --> contact : Contact'];
+  check(JSON.stringify([...arrows].sort()) === JSON.stringify([...wanted].sort()),
+    'links, image links, forms and refreshes become arrows; scripts do not', drawn);
+  check(drawn.includes('thanks has no links onward') && !drawn.includes('node_modules'), 'dead ends are noted, node_modules left out', drawn);
 
   await openFolder('none');
   await statusWith('no index.html');

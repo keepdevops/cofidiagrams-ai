@@ -99,7 +99,7 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
       setFileHandle(null);
       setText('');
       setSavedText('');
-      showImage({ html: opened.srcdoc, name: opened.name });
+      showImage({ html: opened.srcdoc, name: opened.name, navigation: opened.navigation });
       const { message, kind } = pageStatus(opened);
       setStatus(message, kind);
     } catch (err) {
@@ -109,6 +109,21 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
       setFileBusy(false);
     }
   }, [dirty, showImage, setStatus]);
+
+  // Replace the shown page with a state diagram of which page leads where.
+  const onDrawNavigation = useCallback(async (page) => {
+    setFileBusy(true);
+    setStatus('Reading the links…', 'info');
+    try {
+      setText(await page.navigation());
+      showImage(null);
+    } catch (err) {
+      console.error('navigation diagram failed:', err);
+      setStatus(`Navigation diagram failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [setText, showImage, setStatus]);
 
   const onFileSaveAs = useCallback(async (fmt, name = fileName) => {
     if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
@@ -178,6 +193,6 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
 
   return {
     fileName, fileFormat, setFileFormat, fileBusy, dirty,
-    resetDoc, onFileOpen, onOpenPage, onFileSave, onFileSaveAs, onFilePrint,
+    resetDoc, onFileOpen, onOpenPage, onDrawNavigation, onFileSave, onFileSaveAs, onFilePrint,
   };
 }

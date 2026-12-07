@@ -2,8 +2,11 @@
 // refers to are read, so a large folder costs nothing extra. Nothing is uploaded.
 
 import { buildPage } from '../compute/htmlPage.js';
+import { pageLinks } from '../compute/pageLinks.js';
+import { isPage, linkTarget, navDiagram } from '../compute/navDiagram.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_NAV_PAGES = 50;
 const MIME = {
   css: 'text/css', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
   avif: 'image/avif', svg: 'image/svg+xml', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2',
@@ -62,7 +65,32 @@ function folderFiles(byPath) {
   };
 }
 
-// Returns { folder, name, srcdoc, external, missing, empty }, or null if cancelled.
+// Every page at or below the start page's folder, plus any a link reaches.
+async function navigation(byPath, start) {
+  const siteRoot = start.split('/').slice(0, -1).join('/');
+  const queue = [...byPath.keys()].filter((p) => isPage(p) && (!siteRoot || p.startsWith(`${siteRoot}/`))
+    && !/(^|\/)node_modules\//.test(p)).sort((a, b) => a.localeCompare(b));
+  const wanted = new Set(queue);
+  const pages = new Map();
+  let bytes = 0;
+  for (let i = 0; i < queue.length && i <= MAX_NAV_PAGES; i++) {
+    const path = queue[i];
+    const file = byPath.get(path);
+    bytes += file.size;
+    if (bytes > MAX_BYTES) throw new Error(`the site's pages are more than ${MAX_BYTES / 1024 / 1024} MB`);
+    const links = pageLinks(await file.text());
+    pages.set(path, links);
+    for (const { href } of links) {
+      const next = linkTarget(href, path, siteRoot, byPath)?.page;
+      if (next && !wanted.has(next)) { wanted.add(next); queue.push(next); }
+    }
+  }
+  // Too many pages: hand navDiagram the full count so its message is right.
+  for (const path of queue) if (!pages.has(path)) pages.set(path, []);
+  return navDiagram({ start, pages });
+}
+
+// Returns { folder, name, navigation(), srcdoc, external, missing, empty }, or null if cancelled.
 export async function openWebPage() {
   const picked = await pickFolder();
   if (!picked) return null;
@@ -73,5 +101,5 @@ export async function openWebPage() {
   if (!pagePath) throw new Error(`no index.html in "${folder}"`);
   const files = folderFiles(byPath);
   const built = await buildPage(await files.text(pagePath), pagePath, files);
-  return { folder, name: `${folder}/${pagePath}`, ...built };
+  return { folder, name: `${folder}/${pagePath}`, navigation: () => navigation(byPath, pagePath), ...built };
 }
