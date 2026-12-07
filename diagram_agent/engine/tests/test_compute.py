@@ -35,6 +35,12 @@ class ModelsTest(unittest.TestCase):
              Candidate("/m/small/g.gguf", real, b"GGUF", "small")]
         self.assertEqual([m.id for m in pick_models(c)], ["g"])
 
+    def test_files_that_cannot_chat_by_themselves_are_not_offered(self) -> None:
+        c = [_gguf("/m/mmproj-model-f16.gguf"), _gguf("/m/big-mmproj-f16.gguf"),
+             _gguf("/m/big-00002-of-00002.gguf"), _gguf("/m/big-00001-of-00002.gguf")]
+        self.assertEqual([(m.id, m.path) for m in pick_models(c)],
+                         [("big", "/m/big-00001-of-00002.gguf")])
+
     def test_names_that_would_break_the_list_file_are_skipped(self) -> None:
         self.assertEqual(pick_models([_gguf("/m/a]b.gguf"), _gguf("/m/c\nd.gguf")]), [])
 

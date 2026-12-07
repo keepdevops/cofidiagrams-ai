@@ -56,6 +56,8 @@ scripts/stop.sh         # shut the model server, bridge and web down
 **Models:** put `.gguf` files in a folder and set `MODEL_DIR` to it (in your shell or
 in `.env`); subfolders are searched. Without it the editor and live preview work,
 but **Fix ✦ / Generate ✦** do not. Restart (`stop.sh`, `start.sh`) after adding models.
+`start.sh` and `status.sh` also read `DIAGRAM_MODEL`, `DIAGRAM_ENGINE`, `LLAMA_PORT`,
+`LLAMA_SERVER` and `LLAMA_CTX` from `.env`; your shell wins over the file.
 `DIAGRAM_ENGINE=matrix-safe` uses a separately started matrix-safe on `:8765` instead.
 Live preview renders on the local PlantUML server (`scripts/airgap-dev.sh` starts one).
 Nothing is ever sent to a public PlantUML server.

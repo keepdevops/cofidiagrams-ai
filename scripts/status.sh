@@ -2,6 +2,10 @@
 # Show whether each piece of the stack is up.
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=_dotenv.sh
+. "$ROOT/scripts/_dotenv.sh"
+load_dotenv "${ENV_FILE:-$ROOT/.env}"
 MATRIX_SAFE_URL="${MATRIX_SAFE_URL:-http://127.0.0.1:8765}"
 AGENT_PORT="${AGENT_PORT:-8770}"
 WEB_PORT="${WEB_PORT:-5180}"

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections import Counter
 from dataclasses import dataclass
 
@@ -25,8 +26,11 @@ class ModelFile:
     group: str = ""
 
 
+_PIECE = re.compile(r"-(\d{5})-of-\d{5}$")  # one file of a model split into several
+
+
 def _stem(path: str) -> str:
-    return path.rsplit("/", 1)[-1].removesuffix(".gguf")
+    return _PIECE.sub("", path.rsplit("/", 1)[-1].removesuffix(".gguf"))
 
 
 def _parent(path: str) -> str:
@@ -40,6 +44,12 @@ def _chat_model(c: Candidate) -> bool:
         return False
     if "embed" in _stem(c.path).lower() or c.group.lower().startswith("embed"):
         logger.info("skipping %s: an embedding model cannot chat", c.path)
+        return False
+    piece = _PIECE.search(c.path.removesuffix(".gguf"))
+    if piece and int(piece.group(1)) != 1:
+        return False  # llama-server loads the other pieces through the first one
+    if "mmproj" in _stem(c.path).lower():
+        logger.info("skipping %s: an image projector is not a chat model", c.path)
         return False
     if any(ch in c.path for ch in "\r\n") or any(ch in _stem(c.path) for ch in "[]"):
         logger.warning("skipping %r: its name would break the model list", c.path)

@@ -15,6 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from diagram_agent.engine.client import EngineClient
 from diagram_agent.engine.compute.errors import ConfigError, EngineError
 from diagram_agent.engine.compute.settings import parse_config
 from diagram_agent.engine.data import process
@@ -128,6 +129,23 @@ class ProcessTest(unittest.TestCase):
         self.assertEqual(self.cli("status").returncode, 0)
         self.assertEqual(self.cli("stop").returncode, 0)
         self.assertFalse(process.port_open(self.cfg.port))
+
+    def test_a_failed_start_blocks_the_port_for_the_bridge_until_a_start_works(self) -> None:
+        with FakeLlama(["someone-elses"], ["x"]) as other:
+            port = str(urlsplit(other.url).port)
+            self.assertEqual(self.cli("start", LLAMA_PORT=port).returncode, 1)
+            cfg = parse_config({**self.env, "LLAMA_PORT": port}, str(self.tmp), str(self.tmp))
+            health = EngineClient(cfg).health()
+            self.assertEqual((health["ready"], health["models"]), (False, []))
+            self.assertIn("already in use", health["problem"])
+            with self.assertRaisesRegex(EngineError, "already in use"):
+                EngineClient(cfg).generate("", "private prompt")
+            self.assertEqual(other.requests, [])  # nothing was sent to the other program
+            elsewhere = parse_config({**self.env, "LLAMA_URL": other.url}, str(self.tmp), str(self.tmp))
+            self.assertTrue(EngineClient(elsewhere).health()["ready"])  # a server named on purpose
+        self.assertEqual(self.cli("start", LLAMA_PORT=port).returncode, 0)  # port now free
+        self.assertEqual(list((self.tmp / "pids").glob("*.blocked")), [])
+        self.cli("stop", LLAMA_PORT=port)
 
     def test_command_line_preset_and_one_line_errors(self) -> None:
         out = self.tmp / "out" / "models.ini"

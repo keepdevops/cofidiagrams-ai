@@ -59,7 +59,8 @@ class LlamaHttp:
         except TimeoutError as exc:
             logger.error("llama-server gave no reply in %.0fs: %s", self.timeout, exc)
             raise EngineError(f"The model did not answer within {self.timeout:.0f} seconds. "
-                              "It may still be loading, or be too large.") from exc
+                              "It may still be loading, be too large, or be a file llama.cpp "
+                              "cannot load (see scripts/logs/llama.log).") from exc
         except _NETWORK as exc:
             raise self._unreachable(exc) from exc
 

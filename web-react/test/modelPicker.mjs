@@ -27,13 +27,16 @@ const HEALTH = {
 };
 let health = HEALTH;
 const sent = [];
+const waiting = []; // page text while a Fix is in flight
 
 const channel = process.env.PW_CHANNEL ?? 'chrome';
 const browser = await chromium.launch({ ...(channel ? { channel } : {}), headless: true });
 const page = await browser.newPage({ viewport: { width: 1300, height: 800 } });
 page.setDefaultTimeout(10000);
 await page.route('**/api/health', (r) => r.fulfill({ json: health }));
-await page.route('**/api/fix', (r) => {
+await page.route('**/api/fix', async (r) => {
+  await new Promise((done) => setTimeout(done, 300));
+  waiting.push(await page.locator('body').innerText());
   sent.push(r.request().postDataJSON());
   return r.fulfill({ json: { ok: true, diagram: '@startuml\nA -> B\n@enduml', note: 'stub', attempts: [] } });
 });
@@ -45,6 +48,7 @@ const fix = async () => {
   const before = sent.length;
   await page.evaluate((t) => localStorage.setItem('plantuml-editor.text', t), BROKEN);
   await reload();
+  await page.locator('.editor-status[data-kind=error]').waitFor(); // else the preview overwrites the status
   await page.getByRole('button', { name: 'Fix ✦', exact: true }).click();
   for (let i = 0; i < 50 && sent.length === before; i++) await page.waitForTimeout(100);
   return sent.at(-1);
@@ -54,6 +58,8 @@ try {
   await page.goto(URL);
   await page.evaluate(() => localStorage.clear());
   check(!('model' in await fix()), 'with no choice made, no model is sent');
+  check(/with the local model/.test(waiting[0]) && !/via matrix-safe/.test(waiting[0]),
+    'while fixing, the page says the local model is working', waiting[0].slice(-300));
 
   await openSettings();
   const shape = await select().evaluate((s) => [...s.children].map((c) => (c.tagName === 'OPTGROUP'

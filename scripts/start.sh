@@ -14,16 +14,15 @@ cd "$ROOT"
 MATRIX_SAFE_URL="${MATRIX_SAFE_URL:-http://127.0.0.1:8765}"
 AGENT_PORT="${AGENT_PORT:-8770}"
 WEB_PORT="${WEB_PORT:-5180}"          # 5173 is often taken by the matrix-safe frontend
+# shellcheck source=_dotenv.sh
+. "$ROOT/scripts/_dotenv.sh"
+load_dotenv "${ENV_FILE:-$ROOT/.env}"
 DIAGRAM_ENGINE="${DIAGRAM_ENGINE:-builtin}"
 LLAMA_PORT="${LLAMA_PORT:-8790}"
 case "$DIAGRAM_ENGINE" in
   builtin|matrix-safe) ;;
   *) echo "ERROR: DIAGRAM_ENGINE must be builtin or matrix-safe (got '$DIAGRAM_ENGINE')" >&2; exit 2 ;;
 esac
-if [[ -z "${MODEL_DIR:-}" && -f .env ]]; then
-  MODEL_DIR="$(sed -n 's/^MODEL_DIR=//p' .env | tail -1 | tr -d "\"'\r")"
-fi
-[[ -n "${MODEL_DIR:-}" ]] && export MODEL_DIR
 export DIAGRAM_ENGINE LLAMA_PORT
 PLANTUML_SERVER="${PLANTUML_SERVER:-http://127.0.0.1:8079}"   # bridge validation
 PLANTUML_PROXY="${PLANTUML_PROXY:-$PLANTUML_SERVER}"          # browser preview

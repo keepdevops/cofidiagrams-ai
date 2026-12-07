@@ -1,4 +1,4 @@
-// Drives the diagram-agent fix/generate calls (matrix-safe backed) and reduces
+// Drives the diagram-agent fix/generate calls (a local model) and reduces
 // the returned transcript into UI state: a running flag and a log of validation
 // attempts plus the final note. Nothing fails silently — errors land in the log
 // and the status bar. The bridge is request/response, so there is no token
@@ -46,7 +46,7 @@ export function useAgent({ applyDiagram, setStatus }) {
       setTitle(heading);
       setLog([]);
       setRunning(true);
-      setStatus(`${heading} via matrix-safe… (local models can be slow)`, 'info');
+      setStatus(`${heading} with the local model… (local models can be slow)`, 'info');
       const controller = new AbortController();
       abortRef.current = controller;
       try {

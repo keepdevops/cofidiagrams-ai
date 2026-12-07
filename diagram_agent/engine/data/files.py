@@ -58,3 +58,31 @@ def read_groups(run_dir: str) -> dict[str, str]:
         logger.warning("no model groups: %s is not a {model: folder} object", path)
         return {}
     return data
+
+
+def _blocked_path(run_dir: str, port: int) -> str:
+    return os.path.join(run_dir, f"llama-{port}.blocked")
+
+
+def write_blocked(run_dir: str, port: int, reason: str) -> None:
+    """Remember why the server could not be started, so the bridge stays off the port."""
+    os.makedirs(run_dir, exist_ok=True)
+    with open(_blocked_path(run_dir, port), "w", encoding="utf-8") as f:
+        f.write(reason)
+
+
+def clear_blocked(run_dir: str, port: int) -> None:
+    if os.path.exists(_blocked_path(run_dir, port)):
+        os.remove(_blocked_path(run_dir, port))
+
+
+def read_blocked(run_dir: str, port: int) -> str | None:
+    path = _blocked_path(run_dir, port)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError as exc:
+        logger.error("cannot read %s: %s", path, exc)
+        return f"The model server did not start (see {path})."
