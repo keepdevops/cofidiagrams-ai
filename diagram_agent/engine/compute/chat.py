@@ -42,10 +42,17 @@ def parse_stream_line(line: str) -> str | None:
         raise EngineError("llama-server sent an unreadable reply") from exc
 
 
+def _empty_default(model: dict) -> bool:
+    """The router lists a "default" entry that has no model behind it."""
+    status = model.get("status")
+    args = status.get("args") if isinstance(status, dict) else None
+    return model["id"] == "default" and isinstance(args, list) and "--model" not in args
+
+
 def server_models(payload: dict) -> list[str]:
     """Model ids from GET /models, without download-cache entries (`owner/name:tag`),
     which llama-server lists even though they are not in the model folder."""
     data = payload.get("data") if isinstance(payload, dict) else None
     if not isinstance(data, list) or not all(isinstance(m, dict) and isinstance(m.get("id"), str) for m in data):
         raise EngineError("llama-server sent an unreadable model list")
-    return sorted(m["id"] for m in data if "/" not in m["id"])
+    return sorted(m["id"] for m in data if "/" not in m["id"] and not _empty_default(m))

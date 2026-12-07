@@ -29,6 +29,12 @@ class ModelsTest(unittest.TestCase):
         c = [_gguf("/m/small/q.gguf", "small"), _gguf("/m/large/q.gguf", "large")]
         self.assertEqual([m.id for m in pick_models(c)], ["q-large", "q-small"])
 
+    def test_the_real_name_wins_when_the_model_folder_is_itself_a_link(self) -> None:
+        real = "/opt/store/small/g.gguf"
+        c = [Candidate("/m/small/g-copy.gguf", real, b"GGUF", "small"),
+             Candidate("/m/small/g.gguf", real, b"GGUF", "small")]
+        self.assertEqual([m.id for m in pick_models(c)], ["g"])
+
     def test_names_that_would_break_the_list_file_are_skipped(self) -> None:
         self.assertEqual(pick_models([_gguf("/m/a]b.gguf"), _gguf("/m/c\nd.gguf")]), [])
 
@@ -73,6 +79,11 @@ class ChatTest(unittest.TestCase):
 
     def test_server_models_drops_download_cache_entries(self) -> None:
         self.assertEqual(server_models({"data": [{"id": "a"}, {"id": "nomic-ai/x-GGUF:Q8_0"}]}), ["a"])
+        # the router adds a "default" entry that has no model behind it
+        empty = {"id": "default", "status": {"args": ["llama-server", "--alias", "default"]}}
+        mine = {"id": "default", "status": {"args": ["llama-server", "--model", "/m/default.gguf"]}}
+        self.assertEqual(server_models({"data": [empty, {"id": "a"}]}), ["a"])
+        self.assertEqual(server_models({"data": [mine]}), ["default"])
         with self.assertRaisesRegex(EngineError, "model list"):
             server_models({"oops": 1})
 

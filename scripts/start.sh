@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Start the PlantUML editor stack and connect it to matrix-safe:
-#   matrix-safe (:8765, LLM)  <--  diagram-agent bridge (:8770)  <--  web (:5180)
+# Start the PlantUML editor stack:
+#   llama-server (:8790, models)  <--  diagram-agent bridge (:8770)  <--  web (:5180)
+# The built-in agent runs llama-server itself; MODEL_DIR (env or .env) holds the
+# .gguf files. DIAGRAM_ENGINE=matrix-safe uses a matrix-safe server instead.
 # PlantUML renders on a LOCAL server (:8079), never a public one.
 # Reuses anything already running. Override any setting via env vars.
 set -euo pipefail
@@ -12,7 +14,17 @@ cd "$ROOT"
 MATRIX_SAFE_URL="${MATRIX_SAFE_URL:-http://127.0.0.1:8765}"
 AGENT_PORT="${AGENT_PORT:-8770}"
 WEB_PORT="${WEB_PORT:-5180}"          # 5173 is often taken by the matrix-safe frontend
-DIAGRAM_AGENT="${DIAGRAM_AGENT:-local-coder-14b.json}"
+DIAGRAM_ENGINE="${DIAGRAM_ENGINE:-builtin}"
+LLAMA_PORT="${LLAMA_PORT:-8790}"
+case "$DIAGRAM_ENGINE" in
+  builtin|matrix-safe) ;;
+  *) echo "ERROR: DIAGRAM_ENGINE must be builtin or matrix-safe (got '$DIAGRAM_ENGINE')" >&2; exit 2 ;;
+esac
+if [[ -z "${MODEL_DIR:-}" && -f .env ]]; then
+  MODEL_DIR="$(sed -n 's/^MODEL_DIR=//p' .env | tail -1 | tr -d "\"'\r")"
+fi
+[[ -n "${MODEL_DIR:-}" ]] && export MODEL_DIR
+export DIAGRAM_ENGINE LLAMA_PORT
 PLANTUML_SERVER="${PLANTUML_SERVER:-http://127.0.0.1:8079}"   # bridge validation
 PLANTUML_PROXY="${PLANTUML_PROXY:-$PLANTUML_SERVER}"          # browser preview
 PY="${PYTHON:-python3}"
@@ -27,14 +39,27 @@ warn() { printf '\033[33m[start]\033[0m %s\n' "$*"; }
 
 up() { curl -fsS --max-time "${2:-3}" "$1" >/dev/null 2>&1; }
 
-# --- 1. matrix-safe (LLM backend) ----------------------------------------
-log "Checking matrix-safe at $MATRIX_SAFE_URL ..."
-if up "$MATRIX_SAFE_URL/api/health"; then
-  log "matrix-safe is up."
+# --- 1. the model server ---------------------------------------------------
+if [[ "$DIAGRAM_ENGINE" == builtin ]]; then
+  llama_pidfile="${LLAMA_RUN_DIR:-$PID_DIR}/llama-$LLAMA_PORT.pid"
+  before="$(cat "$llama_pidfile" 2>/dev/null || true)"
+  if "$PY" -m diagram_agent.engine.ui start; then
+    after="$(cat "$llama_pidfile" 2>/dev/null || true)"
+    # Remember who started it, so another instance's stop.sh leaves it alone.
+    if [[ -n "$after" && "$after" != "$before" ]]; then
+      echo "$LLAMA_PORT ${LLAMA_RUN_DIR:-$PID_DIR}" > "$PID_DIR/llama-owner-$AGENT_PORT"
+    fi
+  else
+    warn "No model server (reason above) — Fix and Generate will not work."
+    warn "The editor and live preview still do."
+  fi
 else
-  warn "matrix-safe NOT reachable at $MATRIX_SAFE_URL."
-  warn "Start it in the matrix-safe project first — Fix/Generate need it."
-  warn "(The editor still loads; live preview does not need it.)"
+  log "Checking matrix-safe at $MATRIX_SAFE_URL ..."
+  if up "$MATRIX_SAFE_URL/api/health"; then
+    log "matrix-safe is up."
+  else
+    warn "matrix-safe NOT reachable at $MATRIX_SAFE_URL — Fix/Generate need it."
+  fi
 fi
 
 # --- 1b. local PlantUML renderer -----------------------------------------
@@ -49,8 +74,8 @@ fi
 if up "http://127.0.0.1:$AGENT_PORT/api/health" 2; then
   log "Bridge already running on :$AGENT_PORT — reusing."
 else
-  log "Starting diagram-agent bridge on :$AGENT_PORT (agent=$DIAGRAM_AGENT) ..."
-  PORT="$AGENT_PORT" MATRIX_SAFE_URL="$MATRIX_SAFE_URL" DIAGRAM_AGENT="$DIAGRAM_AGENT" \
+  log "Starting diagram-agent bridge on :$AGENT_PORT (engine=$DIAGRAM_ENGINE) ..."
+  PORT="$AGENT_PORT" MATRIX_SAFE_URL="$MATRIX_SAFE_URL" \
     PLANTUML_SERVER="$PLANTUML_SERVER" \
     nohup "$PY" -m diagram_agent.server >"$LOG_DIR/agent.log" 2>&1 &
   echo $! > "$PID_DIR/agent-$AGENT_PORT.pid"
@@ -91,7 +116,7 @@ URL="http://localhost:$WEB_PORT/"
 echo
 log "Editor:  $URL"
 log "Bridge:  http://127.0.0.1:$AGENT_PORT/api/health"
-log "Logs:    scripts/logs/{agent,web}.log   ·   Stop: AGENT_PORT=$AGENT_PORT WEB_PORT=$WEB_PORT scripts/stop.sh"
+log "Logs:    scripts/logs/{agent,web,llama}.log   ·   Stop: AGENT_PORT=$AGENT_PORT WEB_PORT=$WEB_PORT scripts/stop.sh"
 
 if [[ "$OPEN_BROWSER" == "1" ]] && command -v open >/dev/null 2>&1; then
   open "$URL"

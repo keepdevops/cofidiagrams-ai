@@ -1,0 +1,10 @@
+"""The sentences the command line prints."""
+
+USAGE = "usage: python -m diagram_agent.engine.ui start | stop | status | preset --out PATH"
+STARTED = "Model server started on port {port} (pid {pid})."
+ALREADY = "Model server already running on port {port}."
+STOPPED = "Model server on port {port} stopped."
+NOT_OURS = "No model server of ours on port {port}."
+UP = "Model server is answering at {url}."
+DOWN = "Model server is not answering at {url}. Start it with scripts/start.sh."
+LISTED = "Wrote {count} model(s) to {path}."

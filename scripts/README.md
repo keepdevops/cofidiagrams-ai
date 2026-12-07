@@ -3,7 +3,7 @@
 Start, stop, and check the PlantUML editor stack **for local host-process dev**.
 
 ```
-matrix-safe (:8765, local LLM)  ←  diagram-agent bridge (:8770)  ←  web (:5180)
+llama-server (:8790, local models)  ←  diagram-agent bridge (:8770)  ←  web (:5180)
 ```
 
 > **Deploying (air-gapped) or running in containers?** Use the Docker wrappers
@@ -40,22 +40,24 @@ scripts/airgap-bundle.sh bridge --build   # one portable offline tarball (see ..
 
 | Script | What it does |
 |---|---|
-| `scripts/start.sh` | Checks matrix-safe and the local renderer, starts the bridge + web frontend (reusing any already up), opens the browser. |
-| `scripts/stop.sh` | Stops the bridge + web that `start.sh` launched for `AGENT_PORT` / `WEB_PORT` (leaves matrix-safe alone). |
+| `scripts/start.sh` | Starts the model server, bridge and web frontend (reusing any already up), checks the local renderer, opens the browser. |
+| `scripts/stop.sh` | Stops what `start.sh` launched for `AGENT_PORT` / `WEB_PORT`, the model server included if that start launched it. |
 | `scripts/test-start-stop.sh` | Start/stop lifecycle test on spare ports. |
-| `scripts/status.sh` | Prints UP/DOWN for matrix-safe, bridge, and web. |
+| `scripts/status.sh` | Prints UP/DOWN for the model server, bridge, and web. |
 
 ## Usage
 
 ```bash
 scripts/start.sh        # bring it up + open http://localhost:5180/
 scripts/status.sh       # check what's running
-scripts/stop.sh         # shut the bridge + web down
+scripts/stop.sh         # shut the model server, bridge and web down
 ```
 
-Start **matrix-safe** itself first (separate project on `:8765`) — the editor
-loads without it, but **Fix ✦ / Generate ✦** need it. Live preview works
-regardless (renders on the local PlantUML server; `scripts/airgap-dev.sh` starts one).
+**Models:** put `.gguf` files in a folder and set `MODEL_DIR` to it (in your shell or
+in `.env`); subfolders are searched. Without it the editor and live preview work,
+but **Fix ✦ / Generate ✦** do not. Restart (`stop.sh`, `start.sh`) after adding models.
+`DIAGRAM_ENGINE=matrix-safe` uses a separately started matrix-safe on `:8765` instead.
+Live preview renders on the local PlantUML server (`scripts/airgap-dev.sh` starts one).
 Nothing is ever sent to a public PlantUML server.
 
 ## Config (env overrides)

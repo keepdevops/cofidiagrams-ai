@@ -50,8 +50,9 @@ def _chat_model(c: Candidate) -> bool:
 def pick_models(candidates: list[Candidate]) -> list[ModelFile]:
     """Chat models only, each file once (links collapse onto the real file)."""
     unique: dict[str, Candidate] = {}
-    # real files first, so a link never lends its name to the file it points at
-    for c in sorted(candidates, key=lambda c: (c.path != c.realpath, c.path)):
+    # the file's own name first, so a link never lends its name to the file it points
+    # at. (Paths differ from real paths when the model folder itself is a link.)
+    for c in sorted(candidates, key=lambda c: (_stem(c.path) != _stem(c.realpath), c.path)):
         if _chat_model(c):
             unique.setdefault(c.realpath, c)
     names = Counter(_stem(c.path) for c in unique.values())
