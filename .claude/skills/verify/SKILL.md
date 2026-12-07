@@ -205,8 +205,9 @@ AGENT_PORT=8771 WEB_PORT=5181 scripts/stop.sh && docker rm -f plantuml-skill
 ## Notes carried over, not re-run when this skill was last updated
 
 - Only for `DIAGRAM_ENGINE=matrix-safe` or the Matrix tab. Starting matrix-safe, if :8765 is down: `cd ~/matrix-safe &&
-  PYTHON=$HOME/matrix-safe/.venv/bin/python3 BACKEND_PORT=8765 FRONTEND_PORT=5173
-  ./scripts/matrix-2-launch.sh` (plain python3 lacks fastapi).
+  PYTHON=$HOME/miniforge3/envs/mlx-env/bin/python3 BACKEND_PORT=8765 FRONTEND_PORT=5173
+  ./scripts/matrix-2-launch.sh` (plain python3 lacks fastapi; `.venv` lacks
+  mlx_lm, so `mlx` agents fail under it).
 - Docker editor :8088 serves the last built image, not the working tree; useful as
   an "old build" baseline.
 - Health also: `127.0.0.1:8780/health` (Lean), `:5173/api/agents` (matrix-safe).
