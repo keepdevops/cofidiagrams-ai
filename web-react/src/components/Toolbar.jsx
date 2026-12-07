@@ -18,10 +18,12 @@ const TABS = [
 ];
 
 export default function Toolbar({ view, onView, file, swarmInfo, settings }) {
-  const agentName = swarmInfo?.agent?.replace(/\.json$/, '');
+  // Only the built-in agent takes a per-request model.
+  const picked = swarmInfo?.engine === 'builtin' ? settings.model : '';
+  const agentName = (picked || swarmInfo?.agent)?.replace(/\.json$/, '');
   const badge = swarmInfo === undefined
     ? { cls: 'pending', text: 'checking…' }
-    : swarmInfo
+    : swarmInfo && swarmInfo.ready !== false
       ? { cls: 'ok', text: `agent: ${agentName}` }
       : { cls: 'err', text: 'agent offline' };
 
@@ -44,7 +46,7 @@ export default function Toolbar({ view, onView, file, swarmInfo, settings }) {
 
       <span className="spacer" />
 
-      <span className={`badge ${badge.cls}`} title={swarmInfo?.matrix_url || ''}>{badge.text}</span>
+      <span className={`badge ${badge.cls}`} title={swarmInfo?.problem || badge.text}>{badge.text}</span>
 
       <FileMenu {...file} />
 

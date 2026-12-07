@@ -1,5 +1,5 @@
 // "Code → diagram": paste source code (Python/C++/Rust/Go/Bash), auto-detect or
-// pick the language, choose a diagram type, and the matrix-safe model generates a
+// pick the language, choose a diagram type, and the local model generates a
 // validated PlantUML (or Mermaid) diagram. Switch the type and regenerate on the
 // same code. Reuses agentClient.generate + the validate/guard loop.
 
@@ -46,7 +46,7 @@ export default function CodeView({ onOpenInEditor, onOpenInGraph }) {
     const controller = new AbortController();
     abortRef.current = controller;
     const d = diagramFor(dtype);
-    say(`Generating ${d.label} from ${lang} via matrix-safe… (local models can be slow)`, 'info');
+    say(`Generating ${d.label} from ${lang} with the local model… (local models can be slow)`, 'info');
     try {
       const t = await generate(buildCodePrompt(code, lang, dtype), d.plantumlType, controller.signal);
       let diagram = t.diagram || '';

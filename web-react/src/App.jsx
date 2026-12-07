@@ -27,7 +27,7 @@ const DesignerView = lazy(() => import('./components/DesignerView.jsx'));
 // matrix-safe's own UI, framed; mounted on first visit, then kept alive.
 const MatrixView = lazy(() => import('./components/MatrixView.jsx'));
 import { useAgent } from './hooks/useAgent.js';
-import { agentBase, setAgentBase } from './lib/data/agentClient.js';
+import { agentBase, setAgentBase, model as savedModel, setModel } from './lib/data/agentClient.js';
 import { DEFAULT_DIAGRAM } from './lib/data/examples.js';
 import { EXAMPLES } from './lib/data/examples.js';
 
@@ -43,6 +43,7 @@ export default function App() {
   const [text, setText] = useState(() => localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM);
   const [server, setServer] = useState(() => localStorage.getItem(KEYS.server) || DEFAULT_SERVER);
   const [agentUrl, setAgentUrl] = useState(() => agentBase());
+  const [chosenModel, setChosenModel] = useState(() => savedModel());
   const [status, setStatusState] = useState({ text: 'Ready', kind: 'info' });
   const [swarmInfo, setSwarmInfo] = useState(undefined); // undefined=checking, null=offline
   const [logOpen, setLogOpen] = useState(false);
@@ -90,6 +91,11 @@ export default function App() {
   const onAgentBase = useCallback((url) => {
     setAgentUrl(url);
     setAgentBase(url);
+  }, []);
+
+  const onModel = useCallback((id) => {
+    setChosenModel(id);
+    setModel(id);
   }, []);
 
   const onExample = useCallback((name) => {
@@ -159,7 +165,7 @@ export default function App() {
         view={view}
         onView={setView}
         swarmInfo={swarmInfo}
-        settings={{ agentBaseValue: agentUrl, onAgentBase, server, onServer: setServer }}
+        settings={{ agentBaseValue: agentUrl, onAgentBase, server, onServer: setServer, model: chosenModel, onModel }}
         file={{
           name: fileName,
           dirty,

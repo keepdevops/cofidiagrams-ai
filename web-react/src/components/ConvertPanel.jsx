@@ -150,7 +150,7 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
       `Convert the following ${srcFmt} diagram into a valid PlantUML ${toType} diagram. `
       + `Output only the diagram between @startuml and @enduml.\n\n${block.code}`;
     setBusy(true);
-    say('Converting with AI via matrix-safe… (local models can be slow)', 'info');
+    say('Converting with AI with the local model… (local models can be slow)', 'info');
     try {
       const t = await generate(description, toType || null);
       showOut(t.diagram || '');
@@ -177,7 +177,7 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
     abortRef.current = controller;
     try {
       if (prompts.length > 0) {
-        say(`Generating ${prompts.length} diagram(s) via matrix-safe… (local models are slow)`, 'info');
+        say(`Generating ${prompts.length} diagram(s) with the local model… (local models are slow)`, 'info');
         const { expanded, results } = await runDocGeneration(src, {
           generate, type: typeArg, toMermaid, signal: controller.signal,
           onProgress: (n, total, result) => {
@@ -190,7 +190,7 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
         const failed = results.length - ok;
         say(`Generated ${ok} of ${results.length}${failed ? ` (${failed} failed)` : ''}`, failed ? 'warn' : 'ok');
       } else {
-        say('Generating from text via matrix-safe… (local models are slow)', 'info');
+        say('Generating from text with the local model… (local models are slow)', 'info');
         const t = await generate(src.trim(), typeArg, controller.signal);
         let diagram = t.diagram || '';
         if (toMermaid && diagram) diagram = plantumlToMermaid(diagram);

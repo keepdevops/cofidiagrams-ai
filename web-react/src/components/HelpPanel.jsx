@@ -11,7 +11,7 @@ const VIEWS = [
 ];
 
 const ACTIONS = [
-  ['Fix ✦', 'Repair the current diagram via the matrix-safe agent.'],
+  ['Fix ✦', 'Repair the current diagram with a local model.'],
   ['Generate ✦', 'Generate a diagram from a text description.'],
   ['Clear', 'Empty the editor (confirms first) or the Convert source.'],
   ['Convert', 'Deterministic format/type conversion — no model needed.'],
@@ -69,7 +69,7 @@ export default function HelpPanel() {
       </section>
 
       <p className="settings-hint">
-        Fix / Generate need the matrix-safe agent (status badge top-right).
+        Fix / Generate need a local model (status badge top-right; choose one in ⚙ Settings).
         Live preview needs the PlantUML renderer; failures show in the preview pane.
         Configure endpoints under ⚙ Settings.
       </p>

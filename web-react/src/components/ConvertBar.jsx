@@ -99,7 +99,7 @@ export default function ConvertBar({
     ) : (
       <>
         <button type="button" onClick={runConvert} disabled={busy}>Convert</button>
-        <button type="button" onClick={runAI} disabled={aiDisabled} title="Use the matrix-safe model (PlantUML output only)">
+        <button type="button" onClick={runAI} disabled={aiDisabled} title="Use the local model (PlantUML output only)">
           Convert with AI ✦
         </button>
       </>

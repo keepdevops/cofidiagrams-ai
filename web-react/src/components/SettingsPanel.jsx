@@ -1,13 +1,18 @@
-// Settings popover body: the rarely-changed endpoints (matrix-safe agent bridge
-// and PlantUML render server), plus the live agent status. Moves these two
-// always-visible inputs out of the top-bar chrome.
+// Settings popover body: the model choice, the rarely-changed endpoints (agent
+// bridge and PlantUML render server), and the live agent status.
 
-export default function SettingsPanel({ agentBaseValue, onAgentBase, server, onServer, badge, swarmInfo }) {
+import ModelPicker from './ModelPicker.jsx';
+
+export default function SettingsPanel({ agentBaseValue, onAgentBase, server, onServer, model, onModel, badge, swarmInfo }) {
   return (
     <div className="settings">
       <div className="settings-row">
-        <span className={`badge ${badge.cls}`} title={swarmInfo?.matrix_url || ''}>{badge.text}</span>
+        <span className={`badge ${badge.cls}`}>{badge.text}</span>
       </div>
+      {swarmInfo?.problem && <p className="settings-hint">{swarmInfo.problem}</p>}
+      {swarmInfo?.engine === 'builtin' && (
+        <ModelPicker models={swarmInfo.models || []} groups={swarmInfo.groups} value={model} onChange={onModel} />
+      )}
       <label className="settings-field">
         Agent bridge URL
         <input

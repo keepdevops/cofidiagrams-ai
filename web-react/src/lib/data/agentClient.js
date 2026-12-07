@@ -1,12 +1,14 @@
-// Client for the local diagram-agent bridge (diagram_agent/server.py), which is
-// backed by a single local model through matrix-safe. Plain request/response JSON
+// Client for the local diagram-agent bridge (diagram_agent/server.py), which asks
+// a local model (the built-in agent, or matrix-safe). Plain request/response JSON
 // — the bridge no longer streams. Contract:
 //   POST /api/fix       {text}               -> {ok, diagram, note, error, attempts}
 //   POST /api/generate  {description, type?}  -> same shape
 //   POST /api/convert   {text, target?}       -> same shape + warnings
 //                       (target 'lean4': PlantUML state diagram -> Lean 4 source)
 //   POST /api/lean/check {source}             -> {ok, theorems, messages, seconds, timed_out}
-//   GET  /api/health                          -> {ok, agent, matrix_url}
+//   GET  /api/health                          -> {ok, engine, agent, matrix_url,
+//                                                 ready, models, groups, problem}
+// POSTs carry `model` when one is chosen in Settings.
 //
 // In dev, requests are same-origin: Vite proxies /api -> :8770 (vite.config.js).
 // Override with a full base (e.g. http://127.0.0.1:8770) for static hosting.
@@ -21,7 +23,18 @@ export function setAgentBase(url) {
   localStorage.setItem(AGENT_KEY, (url || '').trim().replace(/\/+$/, ''));
 }
 
-// GET /api/health -> { ok, agent, matrix_url } or throws.
+const MODEL_KEY = 'plantuml-editor.model';
+
+export function model() {
+  return localStorage.getItem(MODEL_KEY) || ''; // '' => the agent's default
+}
+
+export function setModel(id) {
+  if (id) localStorage.setItem(MODEL_KEY, id);
+  else localStorage.removeItem(MODEL_KEY);
+}
+
+// GET /api/health -> the object above, or throws.
 export async function health(signal) {
   const resp = await fetch(`${agentBase()}/api/health`, { signal });
   if (!resp.ok) throw new Error(`health HTTP ${resp.status}`);
@@ -36,7 +49,7 @@ async function post(path, body, signal) {
     resp = await fetch(`${agentBase()}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(model() ? { ...body, model: model() } : body),
       signal,
     });
   } catch (err) {
