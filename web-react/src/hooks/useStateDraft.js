@@ -5,8 +5,8 @@
 // panel then converts it to Lean) or null.
 
 import { useState } from 'react';
-import { convert } from '../lib/agentClient.js';
-import { leanKind } from '../lib/leanExport.js';
+import { convert } from '../lib/data/agentClient.js';
+import { leanKind } from '../lib/compute/leanExport.js';
 
 export default function useStateDraft({ setOut, setBusy, say }) {
   const [notes, setNotes] = useState([]);       // review notes for the last draft

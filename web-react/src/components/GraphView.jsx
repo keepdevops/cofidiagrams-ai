@@ -7,11 +7,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ThemeToggle from './ThemeToggle.jsx';
 import { useCanvasTheme } from '../hooks/useCanvasTheme.js';
 import GraphCanvas from './GraphCanvas.jsx';
-import { parseGraph } from '../lib/graphParse.js';
-import { serializeGraph } from '../lib/graphSerialize.js';
-import { autoLayout } from '../lib/graphLayout.js';
-import { addNode, uid } from '../lib/graphModel.js';
-import { openJsonFile, saveJsonFile } from '../lib/jsonFile.js';
+import { parseGraph } from '../lib/compute/graphParse.js';
+import { serializeGraph } from '../lib/compute/graphSerialize.js';
+import { autoLayout } from '../lib/compute/graphLayout.js';
+import { addNode, uid } from '../lib/compute/graphModel.js';
+import { openJsonFile, saveJsonFile } from '../lib/data/jsonFile.js';
 
 const LS_KEY = 'plantuml-editor.graph';
 const APPROX = new Set(['sequence', 'mindmap']);

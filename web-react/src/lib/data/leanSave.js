@@ -4,8 +4,8 @@
 // refused with directions rather than drafted and saved unseen.
 
 import { convert } from './agentClient.js';
-import { leanKind } from './leanExport.js';
-import { extractBlocks } from './mdBlocks.js';
+import { leanKind } from '../compute/leanExport.js';
+import { extractBlocks } from '../compute/mdBlocks.js';
 
 // -> { lean, warnings, block }; throws an Error whose message is for the status bar.
 export async function leanFromDiagram(text) {

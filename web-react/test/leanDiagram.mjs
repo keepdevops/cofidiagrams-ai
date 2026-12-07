@@ -2,8 +2,8 @@
 // exports (inductive State, init, step, isFinal) back into PlantUML.
 // Pure functions, no browser. Run: node test/leanDiagram.mjs
 import assert from 'node:assert/strict';
-import { isLean, leanToPlantuml } from '../src/lib/leanDiagram.js';
-import { parseGraph } from '../src/lib/graphParse.js';
+import { isLean, leanToPlantuml } from '../src/lib/compute/leanDiagram.js';
+import { parseGraph } from '../src/lib/compute/graphParse.js';
 
 let failed = 0;
 const check = (name, fn) => {

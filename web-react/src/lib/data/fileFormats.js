@@ -3,11 +3,11 @@
 // (.json), SVG, PNG. SVG/PNG embed the source (base64 JSON) so a raster/vector
 // export can be reopened as an editable diagram. Every failure throws loudly.
 
-import { encodePlantUml } from './encoder.js';
-import { detectFormat } from './mdBlocks.js';
-import { extractBlocks } from './mdBlocks.js';
-import { embedText, readText } from './png.js';
-import { isLean, leanToPlantuml } from './leanDiagram.js';
+import { encodePlantUml } from '../compute/encoder.js';
+import { detectFormat } from '../compute/mdBlocks.js';
+import { extractBlocks } from '../compute/mdBlocks.js';
+import { embedText, readText } from '../compute/png.js';
+import { isLean, leanToPlantuml } from '../compute/leanDiagram.js';
 
 const MARK = 'plantuml-editor-source'; // keyword for embedded source (svg comment / png tEXt)
 

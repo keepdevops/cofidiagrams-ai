@@ -2,7 +2,7 @@
 // line (PlantUML) or direction token (Mermaid); getOrientation reads it back.
 // Pure functions, no browser. Run: node test/orientation.mjs
 import assert from 'node:assert/strict';
-import { getOrientation, setOrientation } from '../src/lib/orientation.js';
+import { getOrientation, setOrientation } from '../src/lib/compute/orientation.js';
 
 let failed = 0;
 const check = (name, fn) => {

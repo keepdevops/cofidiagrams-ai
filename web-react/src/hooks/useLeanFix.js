@@ -5,7 +5,7 @@
 // errors are listed (with the closest draft offered, never applied silently).
 
 import { useRef, useState } from 'react';
-import { fixLean } from '../lib/agentClient.js';
+import { fixLean } from '../lib/data/agentClient.js';
 
 export default function useLeanFix({ setOut, setBusy, say, checkNow }) {
   const [log, setLog] = useState([]);              // rows for LeanResults

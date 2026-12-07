@@ -3,7 +3,7 @@
 // No backend change: the description carries the code and the instruction, and the
 // existing generate + validate/guard loop produces a validated PlantUML diagram.
 
-import { LANGS } from './codeLang.js';
+import { LANGS } from './codeDetect.js';
 
 const labelOf = Object.fromEntries(LANGS.map((l) => [l.id, l.label]));
 

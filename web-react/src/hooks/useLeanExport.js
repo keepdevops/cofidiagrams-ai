@@ -4,10 +4,10 @@
 // fails silently; the panel owns the output text and the busy flag.
 
 import { useState } from 'react';
-import { checkLean, convert } from '../lib/agentClient.js';
-import { saveTextAs } from '../lib/fileAccess.js';
-import { leanBlockProblem, leanFileName } from '../lib/leanExport.js';
-import { validFixes } from '../lib/leanFixes.js';
+import { checkLean, convert } from '../lib/data/agentClient.js';
+import { saveTextAs } from '../lib/data/fileAccess.js';
+import { leanBlockProblem, leanFileName } from '../lib/compute/leanExport.js';
+import { validFixes } from '../lib/compute/leanFixes.js';
 
 function checkSummary(r) {
   const thms = (r.theorems || []).filter((t) => !t.helper || t.ok !== true); // lemmas aren't properties

@@ -15,21 +15,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Editor from './Editor.jsx';
 import Split from './Split.jsx';
 import ConvertBar from './ConvertBar.jsx';
-import { extractBlocks } from '../lib/mdBlocks.js';
-import { convertBlock, detectPlantumlType, plantumlToMermaid } from '../lib/convert.js';
-import { convertPlantumlType } from '../lib/convertType.js';
-import { generate } from '../lib/agentClient.js';
+import { extractBlocks } from '../lib/compute/mdBlocks.js';
+import { convertBlock, detectPlantumlType, plantumlToMermaid } from '../lib/compute/convert.js';
+import { convertPlantumlType } from '../lib/compute/convertType.js';
+import { generate } from '../lib/data/agentClient.js';
 import useLeanExport from '../hooks/useLeanExport.js';
 import LeanResults from './LeanResults.jsx';
 import LeanOutputHead from './LeanOutputHead.jsx';
 import LeanStatechart from './LeanStatechart.jsx';
 import useLeanFix from '../hooks/useLeanFix.js';
-import { lean4 } from '../lib/leanLang.js';
+import { lean4 } from '../lib/ui/leanLang.js';
 import useLeanFlow from '../hooks/useLeanFlow.js';
 import useStateDraft from '../hooks/useStateDraft.js';
-import { findPrompts } from '../lib/docPrompts.js';
-import { runDocGeneration } from '../lib/docGenerate.js';
-import { autoConvertDoc } from '../lib/docAuto.js';
+import { findPrompts } from '../lib/compute/docPrompts.js';
+import { runDocGeneration } from '../lib/compute/docGenerate.js';
+import { autoConvertDoc } from '../lib/compute/docAuto.js';
 
 const SAMPLE = `# Design Notes
 

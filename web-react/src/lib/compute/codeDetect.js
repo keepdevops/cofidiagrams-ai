@@ -1,5 +1,6 @@
-// Detect the language of pasted source code and load the matching CodeMirror
-// language extension (lazily). Covers Python, C++, Rust, Go, Bash.
+// Which programming language is this pasted code? Pure scoring over per-language
+// signature patterns (Python, C++, Rust, Go, Bash); the CodeMirror highlighter for
+// the answer is loaded by lib/ui/codeLang.js.
 
 export const LANGS = [
   { id: 'python', label: 'Python' },
@@ -28,20 +29,4 @@ export function detectLanguage(code) {
     if (score > bestScore) { bestScore = score; best = lang; }
   }
   return best;
-}
-
-// Lazily import the CodeMirror language extension for a language id.
-export async function langExtension(lang) {
-  switch (lang) {
-    case 'cpp': return (await import('@codemirror/lang-cpp')).cpp();
-    case 'rust': return (await import('@codemirror/lang-rust')).rust();
-    case 'go': return (await import('@codemirror/lang-go')).go();
-    case 'bash': {
-      const { StreamLanguage } = await import('@codemirror/language');
-      const { shell } = await import('@codemirror/legacy-modes/mode/shell');
-      return StreamLanguage.define(shell);
-    }
-    case 'python':
-    default: return (await import('@codemirror/lang-python')).python();
-  }
 }

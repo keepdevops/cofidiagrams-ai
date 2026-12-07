@@ -10,10 +10,10 @@ import ConvertPanel from './components/ConvertPanel.jsx';
 import Split from './components/Split.jsx';
 import EditorBar from './components/EditorBar.jsx';
 import ImageView from './components/ImageView.jsx';
-import { getOrientation, setOrientation } from './lib/orientation.js';
-import { isLean } from './lib/leanDiagram.js';
+import { getOrientation, setOrientation } from './lib/compute/orientation.js';
+import { isLean } from './lib/compute/leanDiagram.js';
 import LeanPreview from './components/LeanPreview.jsx';
-import { detectFormat, looksLikeProse, docToDescription } from './lib/mdBlocks.js';
+import { detectFormat, looksLikeProse, docToDescription } from './lib/compute/mdBlocks.js';
 import useFileActions from './hooks/useFileActions.js';
 
 // mermaid is ~1.7 MB; load it only when a Mermaid diagram is actually previewed.
@@ -27,9 +27,9 @@ const DesignerView = lazy(() => import('./components/DesignerView.jsx'));
 // matrix-safe's own UI, framed; mounted on first visit, then kept alive.
 const MatrixView = lazy(() => import('./components/MatrixView.jsx'));
 import { useAgent } from './hooks/useAgent.js';
-import { agentBase, setAgentBase } from './lib/agentClient.js';
-import { DEFAULT_DIAGRAM } from './lib/examples.js';
-import { EXAMPLES } from './lib/examples.js';
+import { agentBase, setAgentBase } from './lib/data/agentClient.js';
+import { DEFAULT_DIAGRAM } from './lib/data/examples.js';
+import { EXAMPLES } from './lib/data/examples.js';
 
 const KEYS = {
   text: 'plantuml-editor.text',

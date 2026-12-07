@@ -3,8 +3,8 @@
 // errors, which still ship an error diagram). HTML/wrong-type is an error
 // object so Preview can fail in the pane instead of probing <img>.
 
-import { encodePlantUml } from '../lib/encoder.js';
-import { classifyPlantumlResponse } from '../lib/renderResponse.js';
+import { encodePlantUml } from '../lib/compute/encoder.js';
+import { classifyPlantumlResponse } from '../lib/data/renderResponse.js';
 
 export const serverRenderer = {
   name: 'server',

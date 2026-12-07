@@ -1,7 +1,7 @@
 // Classifier for PlantUML preview fetch results. A 200 HTML page (Vite SPA
 // fallback / missing proxy) must not look like a successful render.
 import assert from 'node:assert/strict';
-import { classifyPlantumlResponse } from '../src/lib/renderResponse.js';
+import { classifyPlantumlResponse } from '../src/lib/data/renderResponse.js';
 
 const svgBody = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
 

@@ -24,11 +24,16 @@ React (CodeMirror6)  ──/api/*──▶  diagram_agent bridge (:8770)  ──
         └── encode + <img> ──▶  PlantUML renderer (server container / in-bridge jar)
 ```
 
-- `src/lib/encoder.js` — UTF-8 → raw DEFLATE → PlantUML base64 (mirrors
+- `src/lib/` is split by what the code does: `compute/` holds pure transformations
+  (convert, parse, layout, Lean, language detection), `data/` talks to the outside
+  world (bridge, files, storage, printer) or holds fixed content, and `ui/` holds the
+  CodeMirror language modes and highlighting. Compute never imports data or ui;
+  `npm run test:lib-layers` enforces it.
+- `src/lib/compute/encoder.js` — UTF-8 → raw DEFLATE → PlantUML base64 (mirrors
   `diagram_agent/plantuml.py`, so client and server agree on encoding).
 - `src/renderers/` — pluggable preview renderer registry (`server` today).
-- `src/lib/agentClient.js` — JSON client for the bridge endpoints below.
-- `src/lib/plantumlLang.js` — CodeMirror6 language mode + dark highlight + completion.
+- `src/lib/data/agentClient.js` — JSON client for the bridge endpoints below.
+- `src/lib/ui/plantumlLang.js` — CodeMirror6 language mode + dark highlight + completion.
 - `src/hooks/useAgent.js` — drives Fix/Generate/Convert and the health badge.
 
 ### Bridge endpoints (non-streaming JSON)

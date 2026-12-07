@@ -2,7 +2,7 @@
 // target selects, and the run buttons. Stateless: ConvertPanel owns all state and
 // handlers and passes them in.
 
-import { PUML_TYPES } from '../lib/convertType.js';
+import { PUML_TYPES } from '../lib/compute/convertType.js';
 
 export default function ConvertBar({
   fileRef, onLoadFile, runAuto, busy, genFmt, setGenFmt, cancelGenerate, mode, setMode, prompts, src, blocks, blockIdx, setBlockIdx, srcFmt, targetFmt, setTargetFmt, targetType, setTargetType, genType, setGenType, runGenerate, runConvert, runAI, aiDisabled,

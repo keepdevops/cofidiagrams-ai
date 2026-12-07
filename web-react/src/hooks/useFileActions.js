@@ -5,10 +5,10 @@
 // diagram.
 
 import { useCallback, useEffect, useState } from 'react';
-import { openFile, saveFileAs, saveTextAs, saveToHandle, supportsFS } from '../lib/fileAccess.js';
-import { leanFromDiagram } from '../lib/leanSave.js';
-import { renderSvg } from '../lib/fileFormats.js';
-import { printDiagram } from '../lib/print.js';
+import { openFile, saveFileAs, saveTextAs, saveToHandle, supportsFS } from '../lib/data/fileAccess.js';
+import { leanFromDiagram } from '../lib/data/leanSave.js';
+import { renderSvg } from '../lib/data/fileFormats.js';
+import { printDiagram } from '../lib/data/print.js';
 
 export default function useFileActions({ text, setText, savedInitial, serverBase, showImage, setStatus }) {
   const [fileName, setFileName] = useState('untitled');

@@ -7,10 +7,10 @@ import { useRef, useState } from 'react';
 import Split from './Split.jsx';
 import Editor from './Editor.jsx';
 import CodeEditor from './CodeEditor.jsx';
-import { LANGS, detectLanguage } from '../lib/codeLang.js';
-import { CODE_DIAGRAMS, diagramFor, buildCodePrompt } from '../lib/codePrompt.js';
-import { generate } from '../lib/agentClient.js';
-import { plantumlToMermaid } from '../lib/convert.js';
+import { LANGS, detectLanguage } from '../lib/compute/codeDetect.js';
+import { CODE_DIAGRAMS, diagramFor, buildCodePrompt } from '../lib/compute/codePrompt.js';
+import { generate } from '../lib/data/agentClient.js';
+import { plantumlToMermaid } from '../lib/compute/convert.js';
 
 const SAMPLE = `class Animal:
     def __init__(self, name):

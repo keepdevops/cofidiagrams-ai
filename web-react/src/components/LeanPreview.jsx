@@ -1,10 +1,10 @@
 // Editor preview for Lean: draws the state machine the Lean describes (converted
-// client-side to PlantUML by lib/leanDiagram.js) with the normal Preview, so a
+// client-side to PlantUML by lib/compute/leanDiagram.js) with the normal Preview, so a
 // .lean file previews like a diagram. Lean it can't read shows why, loudly.
 
 import { useCallback, useEffect, useMemo } from 'react';
 import Preview from './Preview.jsx';
-import { leanToPlantuml } from '../lib/leanDiagram.js';
+import { leanToPlantuml } from '../lib/compute/leanDiagram.js';
 
 export default function LeanPreview({ text, server, onStatus }) {
   const drawn = useMemo(() => {

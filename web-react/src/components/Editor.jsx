@@ -7,7 +7,7 @@ import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLi
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, indentOnInput } from '@codemirror/language';
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
-import { plantuml } from '../lib/plantumlLang.js';
+import { plantuml } from '../lib/ui/plantumlLang.js';
 
 // Minimal dark theme; colors come from CSS vars so they match the app tokens.
 const theme = EditorView.theme(

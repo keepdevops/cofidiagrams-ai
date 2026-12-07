@@ -12,7 +12,7 @@ import {
 } from '@xyflow/react';
 import { toPng, toSvg } from 'html-to-image';
 import '@xyflow/react/dist/style.css';
-import { toReactFlow, uid } from '../lib/graphModel.js';
+import { toReactFlow, uid } from '../lib/compute/graphModel.js';
 import { canvasBackground } from '../hooks/useCanvasTheme.js';
 import EditableNode from './EditableNode.jsx';
 import EditableEdge from './EditableEdge.jsx';

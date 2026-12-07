@@ -5,7 +5,7 @@
 // stream; the run resolves once when the model + validation loop finishes.
 
 import { useCallback, useRef, useState } from 'react';
-import { fix as apiFix, generate as apiGenerate, health } from '../lib/agentClient.js';
+import { fix as apiFix, generate as apiGenerate, health } from '../lib/data/agentClient.js';
 
 let _id = 0;
 const nextId = () => ++_id;

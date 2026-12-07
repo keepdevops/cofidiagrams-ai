@@ -2,7 +2,7 @@
 // (open the diagram as Lean code in Fix / Convert), Layout (vertical / horizontal), Clear.
 // Shown only in the Editor view. Preview owns View ↗; File ▾ owns save format.
 
-import { EXAMPLES } from '../lib/examples.js';
+import { EXAMPLES } from '../lib/data/examples.js';
 
 export default function EditorBar({ onExample, onClear, onFix, onGenerate, onLean, running, orientation, onOrient }) {
   const noLayout = orientation === null;

@@ -6,9 +6,9 @@
 // Blocks and source are passed explicitly where a flow starts before React has
 // re-rendered with new state (startFrom), so nothing runs on a stale block.
 
-import { leanKind } from '../lib/leanExport.js';
-import { extractBlocks } from '../lib/mdBlocks.js';
-import { fixedDiagram, insertAfterBlock, replaceBlock } from '../lib/leanFixes.js';
+import { leanKind } from '../lib/compute/leanExport.js';
+import { extractBlocks } from '../lib/compute/mdBlocks.js';
+import { fixedDiagram, insertAfterBlock, replaceBlock } from '../lib/compute/leanFixes.js';
 
 export default function useLeanFlow({ src, setSrc, block, blockIdx, setBlockIdx, setMode, lean, draft, say }) {
   const draftAndExport = async (blk = block, fullSrc = src, idx = blockIdx) => {
