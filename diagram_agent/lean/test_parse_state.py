@@ -81,17 +81,8 @@ class UnsupportedTest(unittest.TestCase):
         self.assertEqual(cm.exception.line, line)
         self.assertIn(word, str(cm.exception))
 
-    def test_composite_state(self) -> None:
-        self.assertUnsupported("[*] --> A\nstate A {\n[*] --> B\n}", 2, "composite")
-
-    def test_concurrent_region(self) -> None:
-        self.assertUnsupported("[*] --> A\n--\n[*] --> B", 2, "concurrent")
-
     def test_history(self) -> None:
         self.assertUnsupported("[*] --> A\nA --> [H]", 2, "history")
-
-    def test_choice_stereotype(self) -> None:
-        self.assertUnsupported("[*] --> A\nstate C <<choice>>", 2, "choice")
 
     def test_no_initial(self) -> None:
         self.assertUnsupported("A --> B : go", 0, "initial")

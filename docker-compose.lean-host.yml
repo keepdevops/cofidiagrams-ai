@@ -1,0 +1,9 @@
+# Dev only: publish the Lean checker on the host's loopback so the host-run bridge
+# (scripts/start.sh, :5180 -> :8770, LEAN_URL=http://127.0.0.1:8780) can use
+# "Check with Lean". scripts/docker-up.sh --lean adds this file automatically.
+# Never combine with docker-compose.airgap.yml: the air-gapped stack keeps the
+# checker unpublished on its internal network.
+services:
+  lean:
+    ports:
+      - "127.0.0.1:8780:8780"

@@ -17,6 +17,7 @@ import tempfile
 import unittest
 
 from diagram_agent.lean import state_to_lean
+from diagram_agent.lean.test_flatten import ACTIVE, CONCURRENT, FORK_JOIN
 from diagram_agent.lean.test_parse_state import ESP32
 
 FIXTURE = pathlib.Path(__file__).with_name("fixtures") / "esp32.lean"
@@ -59,6 +60,20 @@ CASES = {
     "ring_100_never": _ring(100) + "\nQ --> S0 : x\n' property: never Q\n' property: from S3 never Q",
 }
 
+# Hierarchical diagrams, lowered by flatten.py, with goals and properties on inner states.
+HIER_CASES = {
+    "composite": ACTIVE + "\n' lean-goal: Paused\n' property: from Idle can reach Paused",
+    "nested_composite": ("[*] --> Outer\nstate Outer {\n[*] --> Sub\nstate Sub {\n[*] --> L1\n"
+                         "L1 --> L2 : x\nL2 --> L1 : y\n}\n}\n' lean-goal: L2"),
+    "concurrent": CONCURRENT + "\nOff --> On : on\n' property: can always reach Off",
+    "choice": ("[*] --> P\nstate P {\n[*] --> W\nstate c <<choice>>\nW --> c : submit\n"
+               "c --> Ok : [good]\nc --> Bad : [poor]\nBad --> W : retry\n}\n' property: from W can reach Ok"),
+    "fork_join": FORK_JOIN + "\nDone --> Idle : again\n' lean-goal: Done",
+    "mermaid_nested": ("stateDiagram-v2\n    [*] --> Off\n    Off --> On : power\n    state On {\n"
+                       "        [*] --> Low\n        Low --> High : boost\n        High --> Low : calm\n"
+                       "    }\n    On --> Off : power\n    %% lean-goal: High"),
+}
+
 
 @unittest.skipIf(SKIP_LEAN, "SKIP_LEAN=1 set: Lean compile checks deliberately skipped")
 class LeanCompilesTest(unittest.TestCase):
@@ -80,6 +95,14 @@ class LeanCompilesTest(unittest.TestCase):
         for name, src in CASES.items():
             with self.subTest(name):
                 r = self._lean(state_to_lean(src).lean)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_hierarchical_variants_compile(self) -> None:
+        for name, src in HIER_CASES.items():
+            with self.subTest(name):
+                result = state_to_lean(src)
+                self.assertIn("theorem", result.lean)
+                r = self._lean(result.lean)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_broken_machine_fails_its_theorems(self) -> None:

@@ -13,7 +13,7 @@ die()  { printf '\033[31m[docker]\033[0m %s\n' "$*" >&2; exit 1; }
 #   bridge  committed plantuml.jar via -picoweb inside the bridge container
 compose_args() {
   case "${1:-}" in
-    server) printf -- '--profile render-server' ;;
+    server) printf -- '-f docker-compose.yml --profile render-server' ;;
     bridge) printf -- '-f docker-compose.yml -f docker-compose.bridge.yml' ;;
     *) die "unknown render mode '${1:-}' (use: server | bridge)" ;;
   esac

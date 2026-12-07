@@ -25,6 +25,8 @@ for a in "$@"; do
 done
 
 ARGS="$(compose_args "$MODE") $LLM $LEAN"
+# --lean: also publish the checker on 127.0.0.1:8780 for the host dev editor (:5180).
+[ -n "$LEAN" ] && ARGS="$ARGS -f docker-compose.lean-host.yml"
 log "Starting ($MODE${LLM:+ + llm}${LEAN:+ + lean}) ..."
 # shellcheck disable=SC2086
 docker compose $ARGS up -d --build

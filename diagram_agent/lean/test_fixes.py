@@ -93,3 +93,21 @@ class FixesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HierarchicalFixTest(unittest.TestCase):
+    def test_fix_uses_diagram_names(self) -> None:
+        text = ("[*] --> Idle\nstate Active {\n[*] --> Running\nRunning --> Paused : pause\n"
+                "state Orphan\n}\nIdle --> Active : start\nActive --> Idle : stop")
+        r = state_to_lean(text)
+        self.assertTrue(r.fixes)
+        for f in r.fixes:
+            self.assertNotIn("Active_", f.diagram)
+        self.assertTrue(any("--> Orphan" in f.diagram for f in r.fixes))
+
+    def test_no_arrow_fix_for_product_state(self) -> None:
+        text = ("[*] --> On\nstate On {\n[*] --> A\nA --> B : go\n--\n[*] --> X\nX --> Y : go\n}")
+        r = state_to_lean(text)
+        self.assertTrue(r.warnings)
+        for f in r.fixes:
+            self.assertNotIn("On_", f.diagram)

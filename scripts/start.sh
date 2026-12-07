@@ -50,6 +50,14 @@ else
     || warn "Bridge did not come up — see scripts/logs/agent.log"
 fi
 
+# --- 2b. Lean checker (Check with Lean) -----------------------------------
+if up "http://127.0.0.1:8780/health" 5; then
+  log "Lean checker is up on :8780."
+else
+  warn "Lean checker NOT reachable on 127.0.0.1:8780 — Check with Lean will answer 502."
+  warn "Start it with: scripts/docker-up.sh --lean   (publishes it on 127.0.0.1 for this editor)"
+fi
+
 # --- 3. web frontend (:WEB_PORT, proxies /api -> bridge) -----------------
 # Note: Vite binds to `localhost` (IPv6 ::1), not 127.0.0.1 — check accordingly.
 if up "http://localhost:$WEB_PORT/" 2; then

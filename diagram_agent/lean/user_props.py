@@ -75,6 +75,9 @@ def _resolver(m: StateMachine, n: int):
             return name
         if name in by_label:
             return by_label[name]
+        flat = m.flat_name(name, n, "property")
+        if flat is not None:
+            return flat
         raise UnsupportedDiagram(n, f"property names unknown state {name!r} (states: {', '.join(m.states)})")
     return resolve
 

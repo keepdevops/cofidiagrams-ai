@@ -91,13 +91,23 @@ class _Builder:
             self._count[warning] = self._count.get(warning, 0) + 1
             self.out.append(fix)
 
+    def _name(self, flat: str) -> str | None:
+        """The diagram's own name for a flat state; None for a concurrent product state."""
+        if not self.m.members or flat == FINAL:  # members: set only when flattened
+            return flat
+        return self.m.origin.get(flat)
+
     def arrow(self, warning: str, title: str, src: str, dst: str, default: str) -> None:
+        src, dst = self._name(src), self._name(dst)
+        if src is None or dst is None:  # no single diagram state to draw the arrow from/to
+            return
         line = f"{_ref(src)} --> {_ref(dst)} : {EVENT_TOKEN}"
         self._push(warning, Fix(warning, title.replace("{arrow}", f"{_ref(src)} --> {_ref(dst)}"),
                                 self.edit.add(line), True, default))
 
     def remove(self, warning: str, ts: list[Transition]) -> None:
-        what = ", ".join(f"{_ref(t.src)} --> {_ref(t.dst)} : {t.event} (line {t.line})" for t in ts)
+        show = lambda s: _ref(self._name(s) or s)
+        what = ", ".join(f"{show(t.src)} --> {show(t.dst)} : {t.event} (line {t.line})" for t in ts)
         self._push(warning, Fix(warning, f"Remove {what}", self.edit.remove([t.line for t in ts])))
 
     def way_back(self, warning: str, lost: list[str], goal: str) -> None:

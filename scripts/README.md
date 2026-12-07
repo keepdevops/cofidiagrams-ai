@@ -20,7 +20,7 @@ adds the Lean checker for Check with Lean.
 | Script | What it does |
 |---|---|
 | `scripts/docker-build.sh [server\|bridge\|both] [--lean]` | Build the images (server mode also pulls the render image). |
-| `scripts/docker-up.sh [server\|bridge] [--llm] [--lean]` | Launch the stack and wait until it serves on `WEB_PORT`. |
+| `scripts/docker-up.sh [server\|bridge] [--llm] [--lean]` | Launch the stack and wait until it serves on `WEB_PORT`. `--lean` also publishes the checker on `127.0.0.1:8780` so the host editor (`:5180`) can Check with Lean. |
 | `scripts/docker-down.sh [server\|bridge] [-v]` | Stop/remove the stack (`-v` also drops volumes). |
 | `scripts/test-renderers.sh [server\|bridge\|both]` | Renderer conformance matrix (build + assert contract). |
 | `scripts/airgap-bundle.sh [server\|bridge] [--llm] [--lean] [--build]` | Pack images + compose (egress-locked) + run.sh into one portable `dist/*.tar.gz` for an offline host. |

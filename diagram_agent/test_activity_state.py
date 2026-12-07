@@ -38,12 +38,10 @@ Broadcasting --> Restarting : streamInterrupted
 Restarting --> Broadcasting : streamRestarted
 @enduml"""
 
-NESTED_STATE = """@startuml
+REJECTED_STATE = """@startuml
 [*] --> Running
-state Running {
-  [*] --> Connecting
-}
-@enduml"""
+Running --> [H] : resume
+@enduml"""  # history states are still rejected by the Lean parser
 
 
 class Script:
@@ -75,12 +73,12 @@ class ActivityToStateTest(unittest.TestCase):
         self.assertTrue(any("lean-goal" in w and "Broadcasting" in w for w in t.warnings))
 
     def test_rejected_answer_is_sent_back_with_the_parser_error(self) -> None:
-        ask = Script(NESTED_STATE, GOOD_STATE)
+        ask = Script(REJECTED_STATE, GOOD_STATE)
         t = activity_to_state(ESP32_ACTIVITY, ask, ok_render, max_iters=2)
         self.assertTrue(t.ok)
         self.assertEqual(len(t.attempts), 2)
         self.assertFalse(t.attempts[0].result.ok)
-        self.assertIn("composite", ask.prompts[1])
+        self.assertIn("history", ask.prompts[1])
         self.assertIn("line 3", ask.prompts[1])
 
     def test_render_failure_also_retries(self) -> None:
@@ -95,12 +93,12 @@ class ActivityToStateTest(unittest.TestCase):
         self.assertIn("Syntax Error?", ask.prompts[1])
 
     def test_gives_up_loudly_with_the_closest_candidate(self) -> None:
-        ask = Script(None, NESTED_STATE, NESTED_STATE)
+        ask = Script(None, REJECTED_STATE, REJECTED_STATE)
         t = activity_to_state(ESP32_ACTIVITY, ask, ok_render, max_iters=2)
         self.assertFalse(t.ok)
-        self.assertEqual(t.diagram, NESTED_STATE)
+        self.assertEqual(t.diagram, REJECTED_STATE)
         self.assertIn("not accepted", t.note)
-        self.assertIn("composite", t.last_error)
+        self.assertIn("history", t.last_error)
 
     def test_no_diagram_at_all(self) -> None:
         t = activity_to_state(ESP32_ACTIVITY, Script(None, None, None), ok_render, max_iters=2)

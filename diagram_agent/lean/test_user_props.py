@@ -128,3 +128,40 @@ class CompileTest(_LeanTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+HIER = """[*] --> Idle
+state Active {
+[*] --> Running
+Running --> Paused : pause
+Paused --> Running : resume
+}
+Idle --> Active : start
+Active --> Idle : stop
+"""
+
+
+class HierarchicalNamesTest(unittest.TestCase):
+    def test_property_names_inner_leaf(self) -> None:
+        r = state_to_lean(HIER + "' property: from Idle can reach Paused")
+        p = r.user_properties[0]
+        self.assertTrue(p.holds)
+        self.assertEqual(p.args[-1], "Active_Paused")
+
+    def test_property_names_composite_errors(self) -> None:
+        with self.assertRaises(UnsupportedDiagram) as cm:
+            state_to_lean(HIER + "' property: never Active")
+        self.assertEqual(cm.exception.line, 9)
+        self.assertIn("active in several Lean states", str(cm.exception))
+        self.assertIn("Active_Running, Active_Paused", str(cm.exception))
+
+    def test_goal_inner_leaf(self) -> None:
+        r = state_to_lean("' lean-goal: Running\n" + HIER)
+        self.assertEqual(r.machine.goal, "Active_Running")
+
+    def test_goal_composite_errors(self) -> None:
+        with self.assertRaises(UnsupportedDiagram) as cm:
+            state_to_lean("' lean-goal: Active\n" + HIER)
+        self.assertEqual(cm.exception.line, 1)
+        self.assertIn("active in several Lean states", str(cm.exception))
+        self.assertIn("Active_Running, Active_Paused", str(cm.exception))
