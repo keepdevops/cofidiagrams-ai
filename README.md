@@ -48,6 +48,9 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
 - **Mathlib (opt-in)** — `scripts/docker-up.sh --lean-mathlib` runs the checker with
   Mathlib (`import Mathlib`), ~7 GB image and ~6 GB RAM per check; the default
   checker is core Lean (~1 GB).
+- **Open web page** — File ▾ → Open web page… shows a folder's `index.html` with its
+  CSS and images in the preview. Its scripts don't run and nothing is fetched from
+  outside (`npm run test:html-page`).
 - **Graph** and **Code** views — interactive graph editing and code→diagram.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.

@@ -423,6 +423,9 @@ html, body, #root {
 .graphview, .designer { background: var(--color-bg); color: var(--color-text); }
 .image-svg, .preview-pane img.preview-img { background: var(--color-image-bg); }
 
+/* An opened web page assumes paper, whatever the app's theme. */
+.page-frame { width: 100%; height: 100%; border: 0; background: var(--color-image-bg); color-scheme: light; }
+
 /* Fix / Convert: statechart under the Lean output */
 .lean-chart { flex: 0 0 45%; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--color-border); }
 .lean-chart.collapsed { flex: 0 0 auto; }

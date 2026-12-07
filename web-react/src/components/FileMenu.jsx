@@ -1,4 +1,4 @@
-// File operations as a compact "File ▾" dropdown (New, Open, Save, Save As ▸ with
+// File operations as a compact "File ▾" dropdown (New, Open, Open web page, Save, Save As ▸ with
 // a format choice, Print (the diagram only), Close) plus the current filename + unsaved-changes dot shown
 // next to the trigger. Save As takes a file name, used for both the native
 // save dialog and the download fallback (browsers without one).
@@ -18,7 +18,7 @@ const FORMATS = [
 ];
 
 export default function FileMenu({
-  name, dirty, format, busy, onFormat, onNew, onOpen, onSave, onSaveAs, onPrint, onClose,
+  name, dirty, format, busy, onFormat, onNew, onOpen, onOpenPage, onSave, onSaveAs, onPrint, onClose,
 }) {
   return (
     <div className="filemenu">
@@ -27,6 +27,8 @@ export default function FileMenu({
           <div className="menu">
             <button type="button" className="menu-item" onClick={() => { onNew(); close(); }}>New</button>
             <button type="button" className="menu-item" disabled={busy} onClick={() => { onOpen(); close(); }}>Open…<span className="kbd">⌘O</span></button>
+            <button type="button" className="menu-item" disabled={busy} title="Show a folder's index.html, scripts off"
+              onClick={() => { onOpenPage(); close(); }}>Open web page…</button>
             <button type="button" className="menu-item" disabled={busy} onClick={() => { onSave(); close(); }}>Save<span className="kbd">⌘S</span></button>
             <div className="menu-sep" />
             <div className="menu-label">Save As</div>

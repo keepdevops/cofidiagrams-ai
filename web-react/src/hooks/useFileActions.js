@@ -8,7 +8,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { openFile, saveFileAs, saveTextAs, saveToHandle, supportsFS } from '../lib/data/fileAccess.js';
 import { leanFromDiagram } from '../lib/data/leanSave.js';
 import { renderSvg } from '../lib/data/fileFormats.js';
+import { openWebPage } from '../lib/data/htmlFolder.js';
 import { printDiagram } from '../lib/data/print.js';
+
+function pageStatus({ name, external, missing, empty }) {
+  const notes = [
+    external && `${external} outside file${external === 1 ? '' : 's'} blocked`,
+    missing && `${missing} missing`,
+  ].filter(Boolean).join(', ');
+  const message = [
+    `Showing ${name} (scripts off).`,
+    empty && 'The page is empty without its scripts.',
+    notes && `${notes}.`,
+  ].filter(Boolean).join(' ');
+  return { message, kind: empty || notes ? 'warn' : 'ok' };
+}
 
 export default function useFileActions({ text, setText, savedInitial, serverBase, showImage, setStatus }) {
   const [fileName, setFileName] = useState('untitled');
@@ -72,6 +86,29 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
       setFileBusy(false);
     }
   }, [dirty, setStatus]);
+
+  // Show a folder's index.html in the preview. No file handle is kept, so Save
+  // can never write over the page.
+  const onOpenPage = useCallback(async () => {
+    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+    setFileBusy(true);
+    try {
+      const opened = await openWebPage();
+      if (!opened) return; // cancelled
+      setFileName(opened.folder);
+      setFileHandle(null);
+      setText('');
+      setSavedText('');
+      showImage({ html: opened.srcdoc, name: opened.name });
+      const { message, kind } = pageStatus(opened);
+      setStatus(message, kind);
+    } catch (err) {
+      console.error('open web page failed:', err);
+      setStatus(`Open web page failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [dirty, showImage, setStatus]);
 
   const onFileSaveAs = useCallback(async (fmt, name = fileName) => {
     if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
@@ -141,6 +178,6 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
 
   return {
     fileName, fileFormat, setFileFormat, fileBusy, dirty,
-    resetDoc, onFileOpen, onFileSave, onFileSaveAs, onFilePrint,
+    resetDoc, onFileOpen, onOpenPage, onFileSave, onFileSaveAs, onFilePrint,
   };
 }

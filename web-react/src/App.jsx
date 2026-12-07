@@ -10,6 +10,7 @@ import ConvertPanel from './components/ConvertPanel.jsx';
 import Split from './components/Split.jsx';
 import EditorBar from './components/EditorBar.jsx';
 import ImageView from './components/ImageView.jsx';
+import HtmlView from './components/HtmlView.jsx';
 import { getOrientation, setOrientation } from './lib/compute/orientation.js';
 import { isLean } from './lib/compute/leanDiagram.js';
 import LeanPreview from './components/LeanPreview.jsx';
@@ -55,6 +56,7 @@ export default function App() {
   // File document state.
   const [importedImage, setImportedImage] = useState(null); // { url, mime } | null
   const imgUrlRef = useRef(null);
+  const shownRef = useRef(false); // an opened image or page is covering the preview
 
   const setStatus = useCallback((t, kind = 'info') => setStatusState({ text: t, kind }), []);
 
@@ -63,14 +65,16 @@ export default function App() {
   const showImage = useCallback((image) => {
     if (imgUrlRef.current) URL.revokeObjectURL(imgUrlRef.current);
     imgUrlRef.current = image?.url || null;
+    shownRef.current = !!image;
     setImportedImage(image);
   }, []);
   useEffect(() => () => { if (imgUrlRef.current) URL.revokeObjectURL(imgUrlRef.current); }, []);
 
-  // Editing the diagram returns to the rendered preview (drops the imported image).
+  // Editing the diagram returns to the rendered preview (drops the image or page).
   const onEditText = useCallback((t) => {
     setText(t);
-    if (imgUrlRef.current) showImage(null);
+    // '' is the editor echoing the clear that Open does, not typing.
+    if (t && shownRef.current) showImage(null);
   }, [showImage]);
 
   // Persist on change.
@@ -115,7 +119,7 @@ export default function App() {
   const serverBase = (server.replace(/\/+$/, '')) || DEFAULT_SERVER;
 
   const {
-    fileName, fileFormat, setFileFormat, fileBusy, dirty, resetDoc, onFileOpen, onFileSave, onFileSaveAs,
+    fileName, fileFormat, setFileFormat, fileBusy, dirty, resetDoc, onFileOpen, onOpenPage, onFileSave, onFileSaveAs,
     onFilePrint,
   } = useFileActions({ text, setText, savedInitial: localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM,
     serverBase, showImage, setStatus });
@@ -174,6 +178,7 @@ export default function App() {
           onFormat: setFileFormat,
           onNew: resetDoc,
           onOpen: onFileOpen,
+          onOpenPage,
           onSave: onFileSave,
           onSaveAs: onFileSaveAs,
           onPrint: onFilePrint,
@@ -248,7 +253,9 @@ export default function App() {
               <div className="editor-pane">
                 <Editor value={text} onChange={onEditText} />
               </div>
-              {importedImage ? (
+              {importedImage?.html ? (
+                <HtmlView html={importedImage.html} name={importedImage.name} />
+              ) : importedImage ? (
                 <ImageView image={importedImage} name={fileName} />
               ) : detectFormat(text) === 'mermaid' ? (
                 <Suspense fallback={<section className="preview-pane"><div className="preview-empty">Loading Mermaid…</div></section>}>
