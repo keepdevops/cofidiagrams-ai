@@ -1,7 +1,7 @@
 # PlantUML + Mermaid Editor
 
 A browser-based diagram editor for **PlantUML** and **Mermaid**, with a live
-preview, AI-assisted Fix / Generate / Convert (via a local **matrix-safe** LLM),
+preview, AI-assisted Fix / Generate / Convert (by its own agent running a **local model**),
 and a visual **Designer** canvas — packaged to run **fully air-gapped** with Docker.
 
 > New here? Open the app and click the **?** (Help) button in the top-right for
@@ -13,6 +13,7 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   Mermaid (client-side) preview.
 - **AI ✦** — Fix broken diagrams, Generate from a description, and Convert pasted
   JSON/YAML/Markdown, driven by a local model through the diagram-agent bridge.
+  Pick any of your models in ⚙ Settings.
 - **Designer** — drag shapes onto a canvas, connect/style them, group nodes into
   containers, undo/redo, then Apply to the editor as PlantUML or Mermaid.
 - **State → Lean 4** — export a PlantUML state diagram (Fix / Convert tab) as Lean 4
@@ -54,7 +55,7 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
 ## Architecture
 
 ```
-web-react (React/Vite)  ──/api/*──▶  diagram_agent bridge (:8770)  ──▶  matrix-safe LLM (:8765)
+web-react (React/Vite)  ──/api/*──▶  diagram_agent bridge (:8770)  ──▶  llama-server (:8790)
         │                                                                (Fix / Generate / Convert)
         └── encode + render ──▶  PlantUML renderer (server container or in-bridge jar)
 
@@ -69,14 +70,36 @@ by the selected renderer module; the bridge also uses it to validate AI output.
 **Containers (recommended):**
 ```bash
 scripts/docker-up.sh bridge          # build + run, open http://localhost:8088/
-scripts/docker-up.sh server --llm    # external render image + LLM
+scripts/docker-up.sh server --llm    # external render image + local model (set MODEL_DIR)
 ```
 See **[DEPLOY.md](DEPLOY.md)** for air-gapped install, renderer modes, and the LLM.
 
-**Local dev (host processes):**
+**Local dev (host processes):** needs llama.cpp (`brew install llama.cpp`) and a
+folder of `.gguf` models.
 ```bash
-scripts/start.sh                     # bridge + Vite dev server; see scripts/README.md
+echo 'MODEL_DIR=/path/to/your/models' >> .env
+scripts/start.sh                     # model server, bridge, Vite; see scripts/README.md
+scripts/stop.sh                      # takes all three down
 ```
+
+## Models
+
+The built-in agent (`diagram_agent/engine/`: `ui/`, `compute/`, `data/`) runs
+`llama-server` and loads one model at a time. Every `.gguf` under `MODEL_DIR` is
+offered, grouped by its subfolder (e.g. `small/`, `medium/`, `large/`); embedding
+models are left out. Default: `qwen2.5-coder-7b-instruct-q4_k_m` (`DIAGRAM_MODEL`).
+
+| Variable | Default | |
+|---|---|---|
+| `MODEL_DIR` | `./models` | where the `.gguf` files are |
+| `DIAGRAM_MODEL` | `qwen2.5-coder-7b-instruct-q4_k_m` | model used when none is picked |
+| `LLAMA_PORT` | `8790` | model server port (a busy one is refused) |
+| `LLAMA_SERVER` | `llama-server` on `PATH` | which llama.cpp build to run |
+| `LLAMA_CTX` | `8192` | context size |
+| `DIAGRAM_HISTORY` | `~/.cofidiagrams/history.jsonl` | one line per model call: task, model, passed, seconds. No diagram text. Safe to delete. |
+| `DIAGRAM_ENGINE` | `builtin` | `matrix-safe` uses a matrix-safe server instead |
+
+`scripts/compare-models.py` runs the same Fix and Generate jobs with every model.
 
 ## Keyboard shortcuts
 
@@ -91,6 +114,7 @@ scripts/start.sh                     # bridge + Vite dev server; see scripts/REA
 | Command | What |
 |---|---|
 | `scripts/test-renderers.sh [server\|bridge\|both]` | renderer conformance matrix |
+| `scripts/test-start-stop.sh` | start/stop lifecycle, with a stand-in model server |
 | `python -m unittest discover -s diagram_agent -p 'test_*.py'` | backend unit tests; needs `lean` ([elan](https://github.com/leanprover/elan)) and `RENDER_CONTRACT_SERVER`, or `SKIP_LEAN=1` / `SKIP_RENDER_CONTRACT=1` to skip them on purpose |
 | `cd web-react && npm run smoke` / `test:convert` / `test:designer` / `test:lean` / `test:state` | Playwright UI tests (`LEAN_LIVE=1` runs `test:lean` / `test:state` against the real bridge, Lean checker and model too) |
 | `python3 scripts/lean-smoke.py` | Lean export + Check with Lean end to end against a running stack with `--profile lean` |
@@ -102,6 +126,6 @@ the frontend build + UI tests (`.github/workflows/frontend.yml`).
 ## Layout
 
 - `web-react/` — React frontend ([README](web-react/README.md)).
-- `diagram_agent/` — stdlib Python HTTP bridge + validators + LLM client.
+- `diagram_agent/` — stdlib Python HTTP bridge + validators; `engine/` is the built-in agent.
 - `docker/`, `docker-compose*.yml` — air-gapped container stack ([DEPLOY.md](DEPLOY.md)).
 - `scripts/` — start/stop + Docker wrappers + tests ([README](scripts/README.md)).

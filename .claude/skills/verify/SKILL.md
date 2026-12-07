@@ -5,8 +5,9 @@ description: Run, start, launch, screenshot, test or verify cofidiagrams (the Pl
 
 # Run and verify cofidiagrams
 
-React/Vite SPA (:5180) → Python bridge `diagram_agent` (:8770) → matrix-safe LLM
-(:8765). Drive it with `web-react/test/drive.mjs` (Playwright + installed Chrome).
+React/Vite SPA (:5180) → Python bridge `diagram_agent` (:8770) → `llama-server`
+(:8790, started by `start.sh`). The AI path needs `MODEL_DIR`: `export
+MODEL_DIR=/Users/Shared/llama/models` (or put it in `.env`). Drive it with `web-react/test/drive.mjs` (Playwright + installed Chrome).
 Verified on macOS. Run commands from the repo root.
 
 ## Start
@@ -28,8 +29,8 @@ reuses healthy servers, **with whatever env they were started with**.
 **B. Spare instance**, if :5180 must not be touched:
 
 ```bash
-RENDER_PORT=8078 RENDER_NAME=plantuml-skill AGENT_PORT=8771 WEB_PORT=5181 OPEN_BROWSER=0 scripts/airgap-dev.sh
-AGENT_PORT=8771 WEB_PORT=5181 scripts/status.sh
+RENDER_PORT=8078 RENDER_NAME=plantuml-skill AGENT_PORT=8771 WEB_PORT=5181 LLAMA_PORT=8791 OPEN_BROWSER=0 scripts/airgap-dev.sh
+AGENT_PORT=8771 WEB_PORT=5181 LLAMA_PORT=8791 scripts/status.sh
 curl -s http://127.0.0.1:8771/api/health
 ```
 
@@ -159,7 +160,8 @@ RENDER_CONTRACT_SERVER=http://127.0.0.1:8079 PYTHONDONTWRITEBYTECODE=1 python3 -
 
 The other `test:*` scripts are listed in `web-react/package.json`. pytest is not
 installed. Under B the renderer is :8078.
-After editing `start.sh` or `stop.sh`, run `scripts/test-start-stop.sh` (spare ports). Without `RENDER_CONTRACT_SERVER` one contract test fails on purpose.
+After editing `start.sh` or `stop.sh`, run `scripts/test-start-stop.sh` (spare ports).
+`scripts/compare-models.py` (stack up) scores every model on Fix and Generate; it takes minutes. Without `RENDER_CONTRACT_SERVER` one contract test fails on purpose.
 
 ## Stop
 
@@ -179,7 +181,7 @@ AGENT_PORT=8771 WEB_PORT=5181 scripts/stop.sh && docker rm -f plantuml-skill
 ## Gotchas
 
 - `stop.sh` only stops what `start.sh` launched, for the `AGENT_PORT` / `WEB_PORT`
-  you give it. A hand-started `npm run dev` is left running.
+  you give it (the model server too, if that start launched it). A hand-started `npm run dev` is left running.
 - `airgap-dev.sh` **kills** whatever listens on its bridge and web ports.
 - A server URL saved in the editor's Settings overrides the local default.
 - The host renderer container has normal network access. Remote `!include <url>` is
@@ -191,6 +193,9 @@ AGENT_PORT=8771 WEB_PORT=5181 scripts/stop.sh && docker rm -f plantuml-skill
   old render can satisfy it.
 - `seed` logs `PlantUML fetch failed: Failed to fetch` because the reload cuts off a
   render in flight. It is noise if `preview` then passes.
+- A new `MODEL_DIR` or new model files need `stop.sh` then `start.sh`: healthy
+  servers are reused with their old settings.
+- To prove matrix-safe is not involved, start with `MATRIX_SAFE_URL=http://127.0.0.1:1`.
 - `agent HTTP 502` in the status line means the bridge is down (e.g. `stop.sh` ran).
   Start it again.
 - `/usr/bin/java` is the macOS stub: no Java runtime, so `plantuml.jar` can't run.
@@ -199,7 +204,7 @@ AGENT_PORT=8771 WEB_PORT=5181 scripts/stop.sh && docker rm -f plantuml-skill
 
 ## Notes carried over, not re-run when this skill was last updated
 
-- Starting matrix-safe, if :8765 is down: `cd ~/matrix-safe &&
+- Only for `DIAGRAM_ENGINE=matrix-safe` or the Matrix tab. Starting matrix-safe, if :8765 is down: `cd ~/matrix-safe &&
   PYTHON=$HOME/matrix-safe/.venv/bin/python3 BACKEND_PORT=8765 FRONTEND_PORT=5173
   ./scripts/matrix-2-launch.sh` (plain python3 lacks fastapi).
 - Docker editor :8088 serves the last built image, not the working tree; useful as
