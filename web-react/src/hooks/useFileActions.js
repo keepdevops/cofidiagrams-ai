@@ -86,7 +86,8 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
       const opened = await openFile();
       if (!opened) return; // cancelled
       setFileName(opened.name);
-      setFileHandle(opened.handle);
+      // A web page is an export: ⌘S must not write diagram text over it.
+      setFileHandle(/\.html?$/i.test(opened.name) ? null : opened.handle);
       if (opened.image) {
         // Image with no embedded source: display it, leave the editor empty.
         setText('');
@@ -153,11 +154,16 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
     try {
       const saved = await saveFileAs(fmt, text, serverBase, name);
       if (!saved) { setStatus('Save cancelled', 'warn'); return; }
+      const where = saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`;
+      if (fmt === 'html') { // an export: the document keeps its name and ⌘S format
+        setStatus(`${where}. The diagram itself was not saved; use Save for that.`, 'ok');
+        return;
+      }
       setFileHandle(saved.handle);
       setFileName(saved.name);
       setFileFormat(saved.format);
       setSavedText(text);
-      setStatus(saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`, 'ok');
+      setStatus(where, 'ok');
     } catch (err) {
       console.error('save-as failed:', err);
       setStatus(`Save failed: ${err.message}`, 'error');

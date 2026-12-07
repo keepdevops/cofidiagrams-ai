@@ -53,6 +53,8 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   outside (`npm run test:html-page`). **Navigation → diagram** then draws which page
   links to which as a state diagram, ready for **Lean ✦** (reachable, no dead ends,
   always a way back to the start). Script navigation and the Back button aren't counted.
+- **Save as a web page** — the **Save HTML** button (or File ▾ → Save As): one self-contained
+  file with the drawing (PlantUML, Mermaid or Lean) and its source; Open reads it back.
 - **Website from a state diagram** — File ▾ → Save As → Website (.zip): one page per
   state (the start is `index.html`), one link per arrow, no scripts. No model involved;
   the diagram is read by the Lean export's parser (`diagram_agent/website.py`).

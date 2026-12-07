@@ -10,6 +10,7 @@ const FORMATS = [
   { value: 'source', label: 'Source (.puml/.mmd)' },
   { value: 'md', label: 'Markdown (.md)' },
   { value: 'json', label: 'JSON (.json)' },
+  { value: 'html', label: 'Web page (.html)' },
   { value: 'svg', label: 'SVG (.svg)' },
   { value: 'png', label: 'PNG (.png)' },
   { value: 'jpg', label: 'JPG (.jpg)' },
@@ -17,7 +18,7 @@ const FORMATS = [
   { value: 'lean', label: 'Lean 4 (.lean, state diagrams)' },
   { value: 'site', label: 'Website (.zip, state diagrams)' },
 ];
-const EXPORTS = ['lean', 'site']; // never become the document's ⌘S format
+const EXPORTS = ['html', 'lean', 'site']; // never become the document's ⌘S format
 
 export default function FileMenu({
   name, dirty, format, busy, onFormat, onNew, onOpen, onOpenPage, onSave, onSaveAs, onPrint, onClose,

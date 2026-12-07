@@ -8,13 +8,14 @@ import { serialize, parseOpened } from './fileFormats.js';
 export const supportsFS =
   typeof window !== 'undefined' && 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
 
-const OPEN_ACCEPT = '.puml,.mmd,.txt,.md,.markdown,.json,.svg,.png,.jpg,.jpeg';
+const OPEN_ACCEPT = '.puml,.mmd,.txt,.md,.markdown,.json,.html,.htm,.svg,.png,.jpg,.jpeg';
 const OPEN_TYPES = [{
   description: 'Diagrams & images',
   accept: {
     'text/plain': ['.puml', '.mmd', '.txt'],
     'text/markdown': ['.md', '.markdown'],
     'application/json': ['.json'],
+    'text/html': ['.html', '.htm'],
     'image/svg+xml': ['.svg'],
     'image/png': ['.png'],
     'image/jpeg': ['.jpg', '.jpeg'],
@@ -94,7 +95,7 @@ export async function openFile() {
   return file ? readFileObject(file, null) : null;
 }
 
-const KNOWN_EXT_RE = /\.(puml|plantuml|mmd|txt|md|markdown|json|svg|png|jpe?g|lean|zip)$/i;
+const KNOWN_EXT_RE = /\.(puml|plantuml|mmd|txt|md|markdown|json|svg|png|jpe?g|lean|zip|html?)$/i;
 
 // User-typed name -> safe file name with the format's extension. Only a known
 // diagram/image extension is replaced, so "v1.2" keeps its dot; path separators
@@ -147,7 +148,7 @@ async function saveBlob(blob, name, ext, mime) {
 // or null if cancelled. `downloaded` is true when the browser has no picker and the
 // file went straight to the Downloads folder, so the caller can say where it went.
 export async function saveFileAs(format, source, server, suggestedName = 'diagram') {
-  const { blob, ext, mime } = await serialize(format, source, server);
+  const { blob, ext, mime } = await serialize(format, source, server, suggestedName);
   const saved = await saveBlob(blob, ensureExt(suggestedName, ext), ext, mime);
   return saved && { ...saved, ext, format };
 }
@@ -161,6 +162,6 @@ export async function saveTextAs(text, suggestedName, ext, mime = 'text/plain') 
 
 // Save to an existing handle in the given format (true overwrite, no dialog).
 export async function saveToHandle(handle, format, source, server) {
-  const { blob } = await serialize(format, source, server);
+  const { blob } = await serialize(format, source, server, handle.name);
   await writeHandle(handle, blob);
 }

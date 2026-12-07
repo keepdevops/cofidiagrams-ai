@@ -7,6 +7,7 @@ import { encodePlantUml } from '../compute/encoder.js';
 import { detectFormat } from '../compute/mdBlocks.js';
 import { extractBlocks } from '../compute/mdBlocks.js';
 import { embedText, readText } from '../compute/png.js';
+import { diagramPage } from '../compute/htmlExport.js';
 import { isLean, leanToPlantuml } from '../compute/leanDiagram.js';
 import { MERMAID_THEME, themePlantuml, withBackground } from '../compute/diagramTheme.js';
 import { getTheme, themeToken } from './themeStore.js';
@@ -79,8 +80,9 @@ const embedPayload = (source) => b64encode(JSON.stringify({ format: detectFormat
 
 // ---- serialize -------------------------------------------------------------
 
-// Returns { blob, ext, mime }. `server` is only needed for PlantUML svg/png.
-export async function serialize(format, source, server) {
+// Returns { blob, ext, mime }. `server` is only needed for PlantUML svg/png;
+// `name` titles a web page that has no title of its own.
+export async function serialize(format, source, server, name = '') {
   if (!source || !source.trim()) throw new Error('nothing to save (empty diagram)');
   switch (format) {
     case 'source': {
@@ -116,6 +118,18 @@ export async function serialize(format, source, server) {
       const bytes = await svgToRaster(svg, 'image/jpeg', 0.92);
       return { blob: new Blob([bytes], { type: 'image/jpeg' }), ext: 'jpg', mime: 'image/jpeg' };
     }
+    case 'html': {
+      // renderSvg also draws Lean, as the state machine it describes.
+      const html = diagramPage({
+        svg: await renderSvg(source, server),
+        source,
+        name: name.replace(/\.html?$/i, ''),
+        background: themeToken('--color-preview-bg'),
+        color: themeToken('--color-text'),
+        marker: `${MARK}:${embedPayload(source)}`,
+      });
+      return { blob: new Blob([html], { type: 'text/html' }), ext: 'html', mime: 'text/html' };
+    }
     default:
       throw new Error(`unknown save format: ${format}`);
   }
@@ -149,6 +163,12 @@ export function parseOpened(name, text, bytes) {
     const m = text.match(new RegExp(`${MARK}:([A-Za-z0-9+/=]+)`));
     const src = m && decodeEmbedded(m[1]);
     if (!src) throw new Error('SVG has no embedded editable source');
+    return src;
+  }
+  if (ext === 'html' || ext === 'htm') {
+    const m = text.match(new RegExp(`<!--${MARK}:([A-Za-z0-9+/=]+)-->`));
+    const src = m && decodeEmbedded(m[1]);
+    if (!src) throw new Error('this page has no diagram source inside; use Open web page… to view it');
     return src;
   }
   if (ext === 'json') {

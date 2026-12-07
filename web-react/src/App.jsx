@@ -234,6 +234,8 @@ export default function App() {
             onFix={onFix}
             onGenerate={onGenerate}
             onLean={onLean}
+            onSaveHtml={() => onFileSaveAs('html')}
+            saving={fileBusy}
             running={agent.running}
             orientation={orientation}
             onOrient={onOrient}

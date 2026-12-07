@@ -55,6 +55,7 @@ jobs:
           node test/leanEdit.mjs
           node test/saveAs.mjs
           node test/siteSave.mjs
+          node test/saveHtml.mjs
           node test/modelPicker.mjs
           node test/assetPaths.mjs
           node test/navDiagram.mjs

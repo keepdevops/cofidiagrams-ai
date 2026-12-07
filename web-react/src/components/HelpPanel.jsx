@@ -22,6 +22,7 @@ const ACTIONS = [
   ['State → Lean 4', 'Turn a state diagram into Lean 4 with theorems (reachable, no dead ends, recovers to the \' lean-goal: state). Add your own with comments like \' property: from Broadcasting never Off (also: never S, from A can reach S, can always reach S, A on E goes to S, A ignores E). Properties that fail show a counterexample and suggested fixes: Apply edits the source and re-checks. Save .lean, or Check with Lean for ✅/❌ per theorem (needs the lean service).'],
   ['View ↗', 'Open the rendered SVG in a new browser tab (preview pane).'],
   ['Open web page…', 'File ▾: pick a folder to see its index.html with its CSS and images. Scripts do not run and nothing is fetched from outside.'],
+  ['Save HTML', 'Also File ▸ Save As ▸ Web page. One .html file with the drawing (PlantUML, Mermaid or Lean) and its source. Open reads it back.'],
   ['Save As ▸ Website', 'A state diagram becomes a clickable site in a .zip: one page per state (the start is index.html), one link per arrow, no scripts.'],
   ['Navigation → diagram', 'On an opened web page: draw which page of the folder links to which, as a state diagram. Lean ✦ then checks every page is reachable, none is a dead end, and you can always get back to the start. Links made by scripts and the Back button are not counted.'],
 ];

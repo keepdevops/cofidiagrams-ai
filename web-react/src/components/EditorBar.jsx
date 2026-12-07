@@ -1,10 +1,10 @@
 // Editor-view action bar: insert example, Fix / Generate via the swarm, Lean ✦
-// (open the diagram as Lean code in Fix / Convert), Layout (vertical / horizontal), Clear.
+// (open the diagram as Lean code in Fix / Convert), Save HTML, Layout (vertical / horizontal), Clear.
 // Shown only in the Editor view. Preview owns View ↗; File ▾ owns save format.
 
 import { EXAMPLES } from '../lib/data/examples.js';
 
-export default function EditorBar({ onExample, onClear, onFix, onGenerate, onLean, running, orientation, onOrient }) {
+export default function EditorBar({ onExample, onClear, onFix, onGenerate, onLean, onSaveHtml, saving, running, orientation, onOrient }) {
   const noLayout = orientation === null;
   return (
     <div className="convert-bar editor-bar">
@@ -24,6 +24,8 @@ export default function EditorBar({ onExample, onClear, onFix, onGenerate, onLea
         title="Generate a diagram from a description">Generate ✦</button>
       <button type="button" onClick={onLean} disabled={running}
         title="Show this diagram as Lean code in Fix / Convert: a state diagram converts directly; a flowchart is drafted into a state diagram first (model)">Lean ✦</button>
+      <button type="button" onClick={onSaveHtml} disabled={saving}
+        title="Save this diagram (PlantUML, Mermaid or Lean) as one .html file">Save HTML</button>
 
       <span className="seg" role="group" aria-label="Layout"
         title={noLayout ? 'This kind of diagram has no vertical/horizontal layout' : 'Lay the diagram out vertically or horizontally'}>
