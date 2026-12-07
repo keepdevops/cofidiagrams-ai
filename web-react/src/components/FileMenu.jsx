@@ -1,5 +1,5 @@
 // File operations as a compact "File ▾" dropdown (New, Open, Save, Save As ▸ with
-// a format choice, Close) plus the current filename + unsaved-changes dot shown
+// a format choice, Print (the diagram only), Close) plus the current filename + unsaved-changes dot shown
 // next to the trigger. Save As takes a file name, used for both the native
 // save dialog and the download fallback (browsers without one).
 
@@ -18,7 +18,7 @@ const FORMATS = [
 ];
 
 export default function FileMenu({
-  name, dirty, format, busy, onFormat, onNew, onOpen, onSave, onSaveAs, onClose,
+  name, dirty, format, busy, onFormat, onNew, onOpen, onSave, onSaveAs, onPrint, onClose,
 }) {
   return (
     <div className="filemenu">
@@ -32,6 +32,9 @@ export default function FileMenu({
             <div className="menu-label">Save As</div>
             <SaveAsRow name={name} format={format} busy={busy} onFormat={onFormat}
               onSaveAs={(fmt, n) => { onSaveAs(fmt, n); close(); }} />
+            <div className="menu-sep" />
+            <button type="button" className="menu-item" disabled={busy} title="Print the diagram (not the app)"
+              onClick={() => { onPrint(); close(); }}>Print…<span className="kbd">⌘P</span></button>
             <div className="menu-sep" />
             <button type="button" className="menu-item" onClick={() => { onClose(); close(); }}>Close</button>
           </div>

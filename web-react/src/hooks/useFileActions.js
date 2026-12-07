@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { openFile, saveFileAs, saveTextAs, saveToHandle, supportsFS } from '../lib/fileAccess.js';
 import { leanFromDiagram } from '../lib/leanSave.js';
+import { renderSvg } from '../lib/fileFormats.js';
+import { printDiagram } from '../lib/print.js';
 
 export default function useFileActions({ text, setText, savedInitial, serverBase, showImage, setStatus }) {
   const [fileName, setFileName] = useState('untitled');
@@ -107,20 +109,38 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
     }
   }, [text, fileHandle, fileFormat, serverBase, fileName, onFileSaveAs, setStatus]);
 
-  // Keyboard shortcuts: ⌘/Ctrl+S save, ⌘/Ctrl+⇧S save as, ⌘/Ctrl+O open.
+  // Print only the rendered diagram (light theme for Mermaid), titled with the file name.
+  const onFilePrint = useCallback(async () => {
+    if (!text.trim()) { setStatus('Nothing to print', 'warn'); return; }
+    setFileBusy(true);
+    setStatus('Preparing the diagram for printing…', 'info');
+    try {
+      const svg = await renderSvg(text, serverBase, { paper: true });
+      await printDiagram(svg, fileName.replace(/\.[^.]+$/, ''));
+      setStatus('Opened the print dialog for the diagram', 'ok');
+    } catch (err) {
+      console.error('print failed:', err);
+      setStatus(`Print failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [text, serverBase, fileName, setStatus]);
+
+  // Keyboard shortcuts: ⌘/Ctrl+S save, ⌘/Ctrl+⇧S save as, ⌘/Ctrl+O open, ⌘/Ctrl+P print the diagram.
   useEffect(() => {
     const onKey = (e) => {
       if (!(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
       if (k === 's') { e.preventDefault(); e.shiftKey ? onFileSaveAs(fileFormat) : onFileSave(); }
       else if (k === 'o') { e.preventDefault(); onFileOpen(); }
+      else if (k === 'p') { e.preventDefault(); onFilePrint(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onFileSave, onFileSaveAs, onFileOpen, fileFormat]);
+  }, [onFileSave, onFileSaveAs, onFileOpen, onFilePrint, fileFormat]);
 
   return {
     fileName, fileFormat, setFileFormat, fileBusy, dirty,
-    resetDoc, onFileOpen, onFileSave, onFileSaveAs,
+    resetDoc, onFileOpen, onFileSave, onFileSaveAs, onFilePrint,
   };
 }

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import GraphCanvas from './GraphCanvas.jsx';
 import { parseGraph } from '../lib/graphParse.js';
+import { isLean, leanToPlantuml } from '../lib/leanDiagram.js';
 import { serializeGraph } from '../lib/graphSerialize.js';
 import { autoLayout } from '../lib/graphLayout.js';
 import { addNode, uid } from '../lib/graphModel.js';
@@ -30,7 +31,8 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
     const src = textRef.current || '';
     if (!src.trim()) { setStatus?.('Editor is empty — nothing to import', 'warn'); return; }
     try {
-      const parsed = parseGraph(src);
+      // Lean state machines import as the state diagram they describe.
+      const parsed = parseGraph(isLean(src) ? leanToPlantuml(src).diagram : src);
       const m = autoLayout(parsed, dirFor(parsed.type));
       if (m.nodes.length === 0) { setStatus?.('No graph-style nodes found in the diagram', 'warn'); return; }
       reset(m);

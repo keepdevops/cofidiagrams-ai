@@ -7,6 +7,7 @@ import { encodePlantUml } from './encoder.js';
 import { detectFormat } from './mdBlocks.js';
 import { extractBlocks } from './mdBlocks.js';
 import { embedText, readText } from './png.js';
+import { isLean, leanToPlantuml } from './leanDiagram.js';
 
 const MARK = 'plantuml-editor-source'; // keyword for embedded source (svg comment / png tEXt)
 
@@ -23,11 +24,28 @@ async function plantumlBytes(source, server, kind) {
   return kind === 'svg' ? resp.text() : new Uint8Array(await resp.arrayBuffer());
 }
 
-async function mermaidSvg(source) {
+// Mermaid's config is global: put back the live preview's own (dark theme, strict
+// security) afterwards, so an export or a print never changes how the preview looks.
+async function mermaidSvg(source, theme = 'dark') {
   const mermaid = (await import('mermaid')).default;
-  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
-  const { svg } = await mermaid.render(`file-mmd-${Date.now()}`, source);
-  return svg;
+  const previous = mermaid.mermaidAPI.getConfig();
+  mermaid.initialize({ startOnLoad: false, theme, securityLevel: 'loose' });
+  try {
+    const { svg } = await mermaid.render(`file-mmd-${Date.now()}`, source);
+    return svg;
+  } finally {
+    mermaid.initialize(previous);
+  }
+}
+
+// The diagram as SVG text. `paper: true` renders Mermaid with its light theme
+// (for printing); PlantUML's own output is already light. Lean is drawn as the
+// state machine it describes. Throws loudly.
+export async function renderSvg(source, server, { paper = false } = {}) {
+  if (isLean(source)) return plantumlBytes(leanToPlantuml(source).diagram, server, 'svg');
+  return isMermaid(source)
+    ? mermaidSvg(source, paper ? 'default' : 'dark')
+    : plantumlBytes(source, server, 'svg');
 }
 
 // Rasterize an SVG to a PNG/JPEG via canvas. JPEG has no alpha, so we paint a

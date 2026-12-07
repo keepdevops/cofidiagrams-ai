@@ -10,6 +10,9 @@ import ConvertPanel from './components/ConvertPanel.jsx';
 import Split from './components/Split.jsx';
 import EditorBar from './components/EditorBar.jsx';
 import ImageView from './components/ImageView.jsx';
+import { getOrientation, setOrientation } from './lib/orientation.js';
+import { isLean } from './lib/leanDiagram.js';
+import LeanPreview from './components/LeanPreview.jsx';
 import { detectFormat, looksLikeProse, docToDescription } from './lib/mdBlocks.js';
 import useFileActions from './hooks/useFileActions.js';
 
@@ -103,6 +106,7 @@ export default function App() {
 
   const {
     fileName, fileFormat, setFileFormat, fileBusy, dirty, resetDoc, onFileOpen, onFileSave, onFileSaveAs,
+    onFilePrint,
   } = useFileActions({ text, setText, savedInitial: localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM,
     serverBase, showImage, setStatus });
 
@@ -124,6 +128,18 @@ export default function App() {
     if (looksLikeProse(text)) agent.convertDoc(docToDescription(text));
     else agent.fix(text);
   }, [text, agent, setStatus]);
+
+  // Layout: rewrite the diagram's direction (saved with it), or say why it has none.
+  const orientation = getOrientation(text);
+  const onOrient = useCallback((dir) => {
+    try {
+      onEditText(setOrientation(text, dir));
+      setStatus(dir === 'horizontal' ? 'Layout: horizontal (left to right)' : 'Layout: vertical (top to bottom)', 'ok');
+    } catch (err) {
+      console.warn('layout change refused:', err.message);
+      setStatus(`Can't change the layout: ${err.message}`, 'warn');
+    }
+  }, [text, onEditText, setStatus]);
 
   const onGenerate = useCallback(() => {
     const description = window.prompt('Describe the diagram to generate:');
@@ -150,6 +166,7 @@ export default function App() {
           onOpen: onFileOpen,
           onSave: onFileSave,
           onSaveAs: onFileSaveAs,
+          onPrint: onFilePrint,
           onClose: resetDoc,
         }}
       />
@@ -196,6 +213,8 @@ export default function App() {
             onGenerate={onGenerate}
             onLean={onLean}
             running={agent.running}
+            orientation={orientation}
+            onOrient={onOrient}
           />
 
           <SwarmLog
@@ -218,6 +237,8 @@ export default function App() {
                 <Suspense fallback={<section className="preview-pane"><div className="preview-empty">Loading Mermaid…</div></section>}>
                   <MermaidView text={text} onStatus={setStatus} />
                 </Suspense>
+              ) : isLean(text) ? (
+                <LeanPreview text={text} server={serverBase} onStatus={setStatus} />
               ) : (
                 <Preview
                   text={text}

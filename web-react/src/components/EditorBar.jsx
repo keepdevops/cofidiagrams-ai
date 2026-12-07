@@ -1,10 +1,11 @@
 // Editor-view action bar: insert example, Fix / Generate via the swarm, Lean ✦
-// (open the diagram as Lean code in Fix / Convert), Clear.
+// (open the diagram as Lean code in Fix / Convert), Layout (vertical / horizontal), Clear.
 // Shown only in the Editor view. Preview owns View ↗; File ▾ owns save format.
 
 import { EXAMPLES } from '../lib/examples.js';
 
-export default function EditorBar({ onExample, onClear, onFix, onGenerate, onLean, running }) {
+export default function EditorBar({ onExample, onClear, onFix, onGenerate, onLean, running, orientation, onOrient }) {
+  const noLayout = orientation === null;
   return (
     <div className="convert-bar editor-bar">
       <label>
@@ -23,6 +24,14 @@ export default function EditorBar({ onExample, onClear, onFix, onGenerate, onLea
         title="Generate a diagram from a description">Generate ✦</button>
       <button type="button" onClick={onLean} disabled={running}
         title="Show this diagram as Lean code in Fix / Convert: a state diagram converts directly; a flowchart is drafted into a state diagram first (model)">Lean ✦</button>
+
+      <span className="seg" role="group" aria-label="Layout"
+        title={noLayout ? 'This kind of diagram has no vertical/horizontal layout' : 'Lay the diagram out vertically or horizontally'}>
+        <button type="button" className={orientation === 'vertical' ? 'on' : ''} aria-pressed={orientation === 'vertical'}
+          disabled={noLayout} onClick={() => onOrient('vertical')}>↕ Vertical</button>
+        <button type="button" className={orientation === 'horizontal' ? 'on' : ''} aria-pressed={orientation === 'horizontal'}
+          disabled={noLayout} onClick={() => onOrient('horizontal')}>↔ Horizontal</button>
+      </span>
 
       <button type="button" onClick={onClear}
         title="Clear the pasted code/text in the editor">Clear</button>
