@@ -16,6 +16,7 @@ export default function MatrixView() {
   const [draft, setDraft] = useState(url);
   const [state, setState] = useState({ kind: 'checking', error: '' });
   const [frameKey, setFrameKey] = useState(0);
+  const [addrError, setAddrError] = useState(''); // a typo, shown by the field
 
   // Reachability: a no-cors fetch resolves (opaque) when something answers.
   const probe = useCallback(async (target) => {
@@ -33,13 +34,17 @@ export default function MatrixView() {
 
   const apply = () => {
     const next = clean(draft);
-    if (!/^https?:\/\//.test(next)) {
-      setState({ kind: 'error', error: 'the address must start with http:// or https://' });
+    // A typo is not an outage: flag it by the field and leave the running frame alone.
+    if (!/^https?:\/\/[^/\s]+/.test(next)) {
+      setAddrError('Use a full address starting with http:// or https://, e.g. http://localhost:5173');
       return;
     }
+    setAddrError('');
     localStorage.setItem(KEY, next);
     setDraft(next);
-    if (next === url) probe(next); else setUrl(next);
+    // Same address: nothing to do (↻ Reload re-checks); re-probing would reload
+    // the frame and drop a running prompt queue.
+    if (next !== url) setUrl(next);
   };
 
   return (
@@ -52,11 +57,13 @@ export default function MatrixView() {
             spellCheck={false}
             aria-label="matrix-safe UI address"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            aria-invalid={addrError ? 'true' : undefined}
+            onChange={(e) => { setDraft(e.target.value); if (addrError) setAddrError(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter') apply(); }}
             onBlur={() => { if (clean(draft) !== url) apply(); }}
           />
         </label>
+        {addrError && <span className="matrix-addr-error" role="alert">{addrError}</span>}
         <button type="button" onClick={() => { setFrameKey((k) => k + 1); probe(url); }} title="Reload matrix-safe">↻ Reload</button>
         <a className="matrix-open" href={url} target="_blank" rel="noreferrer" title="Open matrix-safe in its own tab">Open ↗</a>
         <span className={`matrix-state ${state.kind}`}>

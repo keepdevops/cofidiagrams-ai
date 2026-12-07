@@ -70,7 +70,11 @@ class ActivityToStateTest(unittest.TestCase):
         self.assertEqual(len(ask.prompts), 1)
         self.assertIn("repeat", ask.prompts[0])          # the `:Loop {` braces were repaired first
         self.assertIn("Made by the model", t.warnings[0])
-        self.assertTrue(any("lean-goal" in w and "Broadcasting" in w for w in t.warnings))
+        goal = [w for w in t.warnings if "lean-goal" in w]
+        self.assertEqual(len(goal), 1, t.warnings)
+        # Plain words, no stray PlantUML comment quote: the notes panel shows text as-is.
+        self.assertIn("The model picked Broadcasting as the state", goal[0])
+        self.assertNotIn("`'", goal[0])
 
     def test_rejected_answer_is_sent_back_with_the_parser_error(self) -> None:
         ask = Script(REJECTED_STATE, GOOD_STATE)
@@ -171,7 +175,10 @@ class ReviewNotesTest(unittest.TestCase):
 
     def test_missing_goal_is_flagged(self) -> None:
         notes = review_notes(ESP32_ACTIVITY, GOOD_STATE.replace("' lean-goal: Broadcasting\n", ""))
-        self.assertTrue(any("no `' lean-goal:`" in n for n in notes), notes)
+        missing = [n for n in notes if "No goal state" in n]
+        self.assertEqual(len(missing), 1, notes)
+        self.assertIn("' lean-goal: <State>", missing[0])   # the exact line to add
+        self.assertNotIn("`", missing[0])
 
 
 if __name__ == "__main__":

@@ -437,6 +437,8 @@ html, body, #root {
 .matrix-addr { display: flex; align-items: center; gap: var(--space-2); color: var(--color-muted); font-size: 12px; }
 .matrix-addr input { width: 260px; }
 .matrix-open { color: var(--color-accent); font-size: 12px; }
+.matrix-addr-error { color: var(--color-error); font-size: 12px; }
+.matrix-addr input[aria-invalid] { border-color: var(--color-error); }
 .matrix-state { margin-left: auto; font-size: 12px; color: var(--color-muted); }
 .matrix-state.ok { color: var(--color-ok); }
 .matrix-state.error { color: var(--color-error); }

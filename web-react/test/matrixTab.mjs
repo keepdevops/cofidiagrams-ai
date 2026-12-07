@@ -41,6 +41,30 @@ if (!hidden) fail('C: frame still visible on the Editor tab');
 else if (mark !== 'same') fail('C: frame was reloaded after a tab trip');
 else pass('C: the frame stays alive across tab switches');
 
+// A malformed address (no http://) is a typo, not an outage: say so by the
+// field and keep the working frame — a running prompt queue must survive it.
+{
+  const field = page.getByLabel('matrix-safe UI address');
+  await page.evaluate(() => { document.querySelector('iframe.matrix-frame').dataset.mark = 'kept'; });
+  await field.fill('localhost:5173');
+  await field.press('Enter');
+  await page.waitForTimeout(500);
+  const hint = await page.locator('.matrix-addr-error').innerText().catch(() => '');
+  const kept = await page.locator('iframe.matrix-frame').getAttribute('data-mark').catch(() => null);
+  if (kept !== 'kept') fail('F: a typo in the address removed the running matrix-safe frame');
+  else if (!/http:\/\//.test(hint)) fail(`F: no format hint by the address field (got "${hint}")`);
+  else if (await page.locator('.matrix-error').count()) fail('F: a typo was reported as matrix-safe being unreachable');
+  else if (await page.evaluate(() => localStorage.getItem('plantuml-editor.matrixUi')) === 'localhost:5173') fail('F: the bad address was saved');
+  else pass('F: a malformed address is flagged by the field; the frame keeps running');
+  await field.fill(UI);
+  await field.press('Enter');
+  await page.waitForTimeout(300);
+  if (await page.locator('.matrix-addr-error').count()) fail('F: the hint stayed after the address was fixed');
+  if (await page.locator('iframe.matrix-frame').getAttribute('data-mark').catch(() => null) !== 'kept') {
+    fail('F: correcting the typo back to the same address reloaded the frame');
+  }
+}
+
 // Unreachable address: loud message with the start command, no blank frame.
 const field = page.getByLabel('matrix-safe UI address');
 await field.fill('http://localhost:59999');

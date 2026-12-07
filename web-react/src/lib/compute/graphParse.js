@@ -45,22 +45,50 @@ const CONTAINER_KIND = {
   cloud: 'package', folder: 'package', frame: 'package', rectangle: 'package',
 };
 
+// Declared PlantUML element keyword → the Designer shape kind it draws as (the
+// serializer writes these back as the same keywords). Others draw as a box.
+const DECL_KIND = { component: 'component', database: 'database', actor: 'actor', node: 'node', card: 'rounded' };
+
+// A declared name's id: the alias if given, the name as written if unquoted
+// (PlantUML's own element code, which arrows use), else a slug of the quoted name.
+const declId = (name, alias) => alias || (/^"/.test(name) ? nodeId(name.replace(/"/g, '')) : name);
+
 // Generic box-and-arrow parser shared by most diagram types. A brace-depth stack
 // tracks `package { … }` nesting so children get a `parent` (→ Designer groups).
 function parseBoxArrow(code, format, type) {
   const model = emptyModel(format, type);
   const byId = new Map();
   const stack = []; // ids of the open container(s), innermost last
-  const ensure = (op, isDecl = false, kind = 'box') => {
+  // PlantUML: `Web`, `[Web]`, `"Web"` and `component Web` are one element, found by
+  // its exact (case-sensitive) name; an alias (`as WS`) is the only name of an aliased
+  // element. Mermaid matches node ids only (labels can repeat).
+  const plant = format === 'plantuml';
+  const names = new Map(); // exact name or alias → node
+  // `[*]` is a start/end pseudo-state, not a name: every occurrence is its own node.
+  const pseudo = (op) => op.label === '*';
+  const remember = (node, keys) => {
+    if (!plant || node.label === '*') return;
+    for (const k of keys) if (k && !names.has(k)) names.set(k, node);
+  };
+  const find = (op, byName = true) => (pseudo(op) ? undefined
+    : plant ? (byName && names.get(op.label)) || names.get(op.id) : byId.get(op.id));
+  // Slug ids can clash for different names (Web / web); keep node ids unique.
+  const freeId = (id) => { let n = 2; let out = id; while (byId.has(out)) out = `${id}_${n++}`; return out; };
+  // kind: set for declarations (a later declaration also sets the kind of a node
+  // first met in an arrow); byName: false when an explicit alias names it.
+  const ensure = (op, { decl = false, kind, byName = true } = {}) => {
     if (!op) return null;
-    const existing = byId.get(op.id);
+    const existing = find(op, byName);
     if (existing) {
-      if (isDecl && op.label) existing.label = op.label;
+      if (decl && op.label) existing.label = op.label;
+      if (decl && kind) existing.kind = kind;
+      remember(existing, [op.id, byName ? op.label : null]);
       return existing;
     }
-    const node = { id: op.id, label: op.label, kind, x: 0, y: 0, w: 120, h: 44 };
+    const node = { id: freeId(op.id), label: op.label, kind: kind || 'box', x: 0, y: 0, w: 120, h: 44 };
     if (stack.length) node.parent = stack[stack.length - 1];
-    byId.set(op.id, node);
+    byId.set(node.id, node);
+    remember(node, [op.id, byName ? op.label : null]);
     model.nodes.push(node);
     return node;
   };
@@ -73,9 +101,8 @@ function parseBoxArrow(code, format, type) {
       const decl = line.match(DECL_RE);          // e.g. package "X" as Y {
       if (decl) {
         const kind = CONTAINER_KIND[decl[1].toLowerCase()] || 'package';
-        const id = decl[3] || nodeId(decl[2].replace(/"/g, ''));
-        const node = ensure({ id, label: decl[2].replace(/"/g, '') }, true, kind);
-        if (node) { node.kind = kind; stack.push(node.id); }
+        const node = ensure({ id: declId(decl[2], decl[3]), label: decl[2].replace(/"/g, '') }, { decl: true, kind, byName: !decl[3] });
+        if (node) stack.push(node.id);
       }
       continue;
     }
@@ -85,19 +112,24 @@ function parseBoxArrow(code, format, type) {
       const a = operand(em[1]);
       const b = operand(em[3]);
       if (a && b) {
-        ensure(a); ensure(b);
+        const na = ensure(a);
+        const nb = ensure(b);
         const arrow = line.replace(em[1], '').replace(em[3], '');
         const label = (em[2] || em[4] || '').trim(); // mermaid |label| or : label
-        model.edges.push({ id: `e_${a.id}_${b.id}_${model.edges.length}`, source: a.id, target: b.id, label, dashed: isDashed(arrow) });
+        model.edges.push({ id: `e_${na.id}_${nb.id}_${model.edges.length}`, source: na.id, target: nb.id, label, dashed: isDashed(arrow) });
         continue;
       }
     }
     const dm = line.match(DECL_RE);
-    if (dm) { ensure({ id: dm[3] || nodeId(dm[2].replace(/"/g, '')), label: dm[2].replace(/"/g, '') }, true); continue; }
+    if (dm) {
+      const kind = DECL_KIND[dm[1].toLowerCase()];
+      ensure({ id: declId(dm[2], dm[3]), label: dm[2].replace(/"/g, '') }, { decl: true, kind, byName: !dm[3] });
+      continue;
+    }
     const bm = line.match(/^\[([^\]]+)\]$/);      // standalone [Component]
-    if (bm) { ensure({ id: nodeId(bm[1]), label: bm[1].trim() }, true); continue; }
+    if (bm) { ensure({ id: nodeId(bm[1]), label: bm[1].trim() }, { decl: true, kind: 'component' }); continue; }
     const cm = line.match(/^class\s+("[^"]+"|\w+)/i); // class without relations handled above
-    if (cm) ensure({ id: nodeId(cm[1].replace(/"/g, '')), label: cm[1].replace(/"/g, '') }, true);
+    if (cm) ensure({ id: nodeId(cm[1].replace(/"/g, '')), label: cm[1].replace(/"/g, '') }, { decl: true });
   }
   return model;
 }
@@ -153,9 +185,13 @@ export function parseGraph(source) {
   // The `A --> B : label` heuristic over-claims sequence for box diagrams that
   // use bare aliases (e.g. our own serialized output). Only treat it as sequence
   // when there are real sequence signals.
-  if (type === 'sequence' && !/\b(participant|actor|boundary|control)\b/i.test(text)
-      && /(\brectangle\b|\bcomponent\b|\bnode\b|\bclass\b|\bstate\b|\[)/i.test(text)) {
-    type = 'component';
+  // An actor or database doesn't make it a sequence when the diagram also declares
+  // box elements or uses [Component] brackets (PlantUML draws those as a component
+  // diagram); `participant` and the like always mean sequence.
+  if (type === 'sequence' && !/(^|\n)\s*(participant|boundary|control|collections)\b/i.test(text)
+      && /((^|\n)\s*(rectangle|component|node|class|state|package|card|cloud|folder|frame|usecase)\b|[\s>-]\[[^\]\n]+\]|^\[[^\]\n]+\])/im.test(text)) {
+    // A use case is `usecase X`, or `(X)` at a line start or right after an arrow.
+    type = /(^|\n)\s*(usecase\b|\([^()\n]+\))|[->.]\s*\([^()\n]+\)/i.test(text) ? 'usecase' : 'component';
   }
   if (type === 'mindmap') return parseMindmap(text, format);
   if (type === 'sequence') return parseSequence(text, format);

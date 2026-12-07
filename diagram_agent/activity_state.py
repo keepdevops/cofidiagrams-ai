@@ -83,10 +83,11 @@ def review_notes(activity: str, state: str) -> list[str]:
              "the system really behaves before trusting the Lean proofs."]
     m = parse_state_diagram(state)
     if m.goal:
-        notes.append(f"The model chose `' lean-goal: {m.goal}` as the state the system must always "
-                     "get back to; change it if that's wrong.")
+        notes.append(f"The model picked {m.goal} as the state the system must always get back to "
+                     "(the lean-goal comment line in the drafted diagram); edit that line if it's wrong.")
     else:
-        notes.append("There is no `' lean-goal:` line: add one so the export can prove recovery.")
+        notes.append("No goal state is set, so the export can't prove recovery: add the comment line "
+                     "' lean-goal: <State> to the diagram, naming the normal operating state.")
     vocab = set(_stems(" ".join(m.states + m.events), identifiers=True)) | set(_stems(" ".join(m.labels.values())))
     loops = [f"{t.src} --> {t.dst} : {t.event}" for t in m.transitions
              if t.src == t.dst and not _RETRY_RE.search(t.event)]
