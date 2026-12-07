@@ -21,6 +21,9 @@ from diagram_agent.extract import (
 from diagram_agent.lean import UnsupportedDiagram, state_to_lean
 from diagram_agent.lean.check import check_lean
 from diagram_agent.lean.emit_user_props import HELPER_NAMES
+from diagram_agent.engine.client import EngineClient, load_config
+from diagram_agent.engine.compute.errors import EngineError
+from diagram_agent.engine.compute.settings import DEFAULT_MODEL
 from diagram_agent.lean.fix_loop import extract_lean, fix_lean
 from diagram_agent.plantuml import ValidationResult
 from diagram_agent.renderers.base import get_validator
@@ -28,10 +31,15 @@ from matrix_client import MatrixSafeClient, MatrixSafeError
 
 logger = logging.getLogger("diagram_agent.corrector")
 
+ENGINES = ("builtin", "matrix-safe")
+AGENT_ERRORS = (MatrixSafeError, EngineError)  # the model could not be asked
+
 
 @dataclass(frozen=True)
 class Settings:
-    agent: str = os.getenv("DIAGRAM_AGENT", "local-coder-14b.json")
+    engine: str = os.getenv("DIAGRAM_ENGINE", "") or "builtin"
+    # The model (builtin) or matrix-safe agent file; "" takes the engine's default.
+    agent: str = ""
     plantuml_server: str = os.getenv(
         "PLANTUML_SERVER", "http://127.0.0.1:8079"  # local only; never a public server
     ).rstrip("/")
@@ -49,6 +57,14 @@ class Settings:
     lean_url: str = os.getenv("LEAN_URL", "http://127.0.0.1:8780").rstrip("/")
     # A Lean file is far longer than a diagram: room for the whole fixed file.
     lean_max_tokens: int = int(os.getenv("LEAN_FIX_MAX_TOKENS", "4096"))
+
+    def __post_init__(self) -> None:
+        if self.engine not in ENGINES:
+            raise ValueError(f"DIAGRAM_ENGINE must be one of {', '.join(ENGINES)}, not {self.engine!r}")
+        if not self.agent:
+            name = ("DIAGRAM_MODEL", DEFAULT_MODEL) if self.engine == "builtin" \
+                else ("DIAGRAM_AGENT", "local-coder-14b.json")
+            object.__setattr__(self, "agent", os.getenv(name[0], "") or name[1])
 
 
 @dataclass
@@ -78,10 +94,24 @@ class Transcript:
 class Corrector:
     def __init__(self, settings: Settings | None = None):
         self.s = settings or Settings()
-        self.client = MatrixSafeClient(base_url=self.s.matrix_url)
+        self.client = (EngineClient(load_config()) if self.s.engine == "builtin"
+                       else MatrixSafeClient(base_url=self.s.matrix_url))
         self.validator = get_validator(self.s)
 
     # -- public API ----------------------------------------------------------
+
+    def health(self) -> dict:
+        """Whether the model can be asked, and which models there are."""
+        if self.s.engine == "builtin":
+            found = self.client.health()
+            return {**found, "agent": found["model"] or self.s.agent}
+        state = {"agent": self.s.agent, "ready": True, "models": [], "groups": {}, "problem": None}
+        try:
+            self.client.health()
+        except MatrixSafeError as exc:
+            logger.warning("matrix-safe not ready: %s", exc)
+            state.update(ready=False, problem=str(exc))
+        return state
 
     def fix(self, text: str) -> Transcript:
         if not text or not text.strip():
@@ -183,7 +213,7 @@ class Corrector:
 
     def lean_fix(self, source: str, should_stop=lambda: False) -> dict:
         """Model + Lean checker loop for a Lean file (lean/fix_loop.py). Raises
-        MatrixSafeError / LeanCheckerError when a service is down (502)."""
+        AGENT_ERRORS / LeanCheckerError when a service is down (502)."""
         if not source or not source.strip():
             raise ValueError("lean_fix() requires non-empty Lean source")
 
@@ -213,7 +243,7 @@ class Corrector:
 
     def _ask(self, prompt: str, opener: str = "@startuml") -> str | None:
         """One model call. Reassembles the diagram using the primed `opener`.
-        Propagates MatrixSafeError so outages surface (never silently empty)."""
+        Propagates AGENT_ERRORS so outages surface (never silently empty)."""
         completion = self.client.generate(
             self.s.agent, prompt,
             temperature=self.s.temperature, max_tokens=self.s.max_tokens,
@@ -224,4 +254,4 @@ class Corrector:
         return self.validator.validate(text)
 
 
-__all__ = ["Corrector", "Settings", "Transcript", "Attempt", "MatrixSafeError"]
+__all__ = ["Corrector", "Settings", "Transcript", "Attempt", "MatrixSafeError", "EngineError", "AGENT_ERRORS"]

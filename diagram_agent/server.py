@@ -1,4 +1,4 @@
-"""Local HTTP bridge between the web editor and the matrix-safe-backed agent.
+"""Local HTTP bridge between the web editor and the model.
 
 Stdlib only. Exposes:
   POST /api/fix       {text}               -> {ok, diagram, note, error, attempts}
@@ -17,7 +17,12 @@ Stdlib only. Exposes:
   POST /api/lean/fix {source}              -> {ok, source, candidate, attempts, note, warnings}
                       (model + Lean checker loop; theorem statements may not change
                        and sorry/axiom/native_decide are refused; 502 if either is down)
-  GET  /api/health                         -> {ok, agent, matrix_url}
+  GET  /api/health                         -> {ok, engine, agent, matrix_url, ready,
+                                               models, groups, problem}
+
+The model is the built-in agent (diagram_agent/engine) or, with
+DIAGRAM_ENGINE=matrix-safe, a matrix-safe server. With the built-in agent, fix /
+generate / convert / lean/fix take an optional `model` (an id from `models`).
 
 Every response from fix / generate / convert also carries `target`, `warnings`
 (non-fatal notes, e.g. Lean properties that don't hold) and `fixes` (lean4 only:
@@ -36,9 +41,11 @@ import logging
 import os
 import select
 import socket
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from diagram_agent.corrector import Corrector, MatrixSafeError, Settings, Transcript
+from diagram_agent.corrector import AGENT_ERRORS, Corrector, Settings, Transcript
+from diagram_agent.engine.compute.errors import ModelUnavailable
 from diagram_agent.lean.check import LeanCheckerError, check_lean
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -74,6 +81,8 @@ _ROUTES = ("/api/fix", "/api/generate", "/api/convert", "/api/lean/check", "/api
 def _check_body(route: str, body: dict) -> str | None:
     """Validate a POST body against its route's schema; return the problem or None.
     Runs before any model or renderer call, so bad input never costs a round-trip."""
+    if body.get("model") is not None and not isinstance(body.get("model"), str):
+        return "'model' must be a string"
     if route in ("/api/lean/check", "/api/lean/fix") and not _is_text(body.get("source")):
         return "missing 'source' (Lean text)"
     if route in ("/api/fix", "/api/convert") and not _is_text(body.get("text")):
@@ -101,8 +110,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path.rstrip("/") == "/api/health":
-            self._send(200, {"ok": True, "agent": self.settings.agent,
-                             "matrix_url": self.settings.matrix_url})
+            self._health()
         else:
             self._send(404, {"error": "not found"})
 
@@ -123,7 +131,10 @@ class Handler(BaseHTTPRequestHandler):
             self._lean_check(body["source"])
             return
         try:
-            corrector = Corrector(self.settings)
+            settings = self.settings
+            if body.get("model") and settings.engine == "builtin":
+                settings = replace(settings, agent=body["model"])
+            corrector = Corrector(settings)
             if route == "/api/lean/fix":
                 self._send(200, corrector.lean_fix(body["source"], should_stop=self._client_gone))
                 return
@@ -138,8 +149,11 @@ class Handler(BaseHTTPRequestHandler):
             payload = _payload(transcript)
             payload["target"] = target
             self._send(200, payload)
-        except MatrixSafeError as exc:
-            logger.error("matrix-safe failure on %s: %s", route, exc)
+        except ModelUnavailable as exc:  # before AGENT_ERRORS: the caller can fix this one
+            logger.error("Rejected %s: %s", route, exc)
+            self._send(400, {"error": str(exc)})
+        except AGENT_ERRORS as exc:
+            logger.error("model failure on %s: %s", route, exc)
             self._send(502, {"error": str(exc)})
         except LeanCheckerError as exc:
             logger.error("Lean checker failure on %s: %s", route, exc)
@@ -150,6 +164,15 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # last-resort guard: log loudly, keep serving
             logger.exception("Unhandled error on %s", route)
             self._send(500, {"error": f"internal error: {exc}"})
+
+    def _health(self) -> None:
+        base = {"ok": True, "engine": self.settings.engine, "matrix_url": self.settings.matrix_url}
+        try:
+            self._send(200, {**base, **Corrector(self.settings).health()})
+        except AGENT_ERRORS as exc:  # a bad setting: the bridge is up, the model is not
+            logger.error("health: %s", exc)
+            self._send(200, {**base, "agent": self.settings.agent, "ready": False,
+                             "models": [], "groups": {}, "problem": str(exc)})
 
     def _lean_check(self, source: str) -> None:
         try:
@@ -219,8 +242,8 @@ def main() -> None:
     host = os.getenv("HOST", "127.0.0.1")  # 0.0.0.0 inside a container
     port = int(os.getenv("PORT", "8770"))
     httpd = ThreadingHTTPServer((host, port), Handler)
-    logger.info("Diagram agent on http://%s:%d (agent=%s, matrix=%s)",
-                host, port, Handler.settings.agent, Handler.settings.matrix_url)
+    logger.info("Diagram agent on http://%s:%d (engine=%s, model=%s)",
+                host, port, Handler.settings.engine, Handler.settings.agent)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

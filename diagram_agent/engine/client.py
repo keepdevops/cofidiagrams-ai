@@ -2,15 +2,23 @@
 from __future__ import annotations
 
 import logging
+import os
+from pathlib import Path
 
 from diagram_agent.engine.compute.chat import build_request
 from diagram_agent.engine.compute.errors import EngineError
 from diagram_agent.engine.compute.models import choose_model
-from diagram_agent.engine.compute.settings import EngineConfig
+from diagram_agent.engine.compute.settings import EngineConfig, parse_config
 from diagram_agent.engine.data.files import read_groups
 from diagram_agent.engine.data.llama_http import LlamaHttp
 
 logger = logging.getLogger("diagram_agent.engine.client")
+
+
+def load_config() -> EngineConfig:
+    """The agent's settings from this process's environment."""
+    root = str(Path(__file__).resolve().parents[2])
+    return parse_config(os.environ, root, os.path.expanduser("~"))
 
 
 class EngineClient:

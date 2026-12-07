@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
+import logging
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+logger = logging.getLogger("plantuml-editor")
 class PlantUMLEditor:
     def __init__(self, plantuml_jar="plantuml.jar"):
         self.jar = plantuml_jar
@@ -84,14 +87,15 @@ def _print_attempts(transcript):
 
 
 def _ai_fix(editor, input_file, output):
-    """Repair a diagram via matrix-safe; fall back to regex if it's unreachable."""
-    from diagram_agent.corrector import Corrector, MatrixSafeError
+    """Repair a diagram with the model; fall back to regex if it's unavailable."""
+    from diagram_agent.corrector import AGENT_ERRORS, Corrector
     with open(input_file) as f:
         content = f.read()
     try:
         transcript = Corrector().fix(content)
-    except MatrixSafeError as exc:
-        print(f"⚠️  matrix-safe unavailable ({exc}). Falling back to regex auto_correct.")
+    except AGENT_ERRORS as exc:
+        logger.error("model unavailable: %s", exc)
+        print(f"⚠️  Model unavailable ({exc}). Falling back to regex auto_correct.")
         out = output or input_file
         with open(out, "w") as f:
             f.write(editor.auto_correct(content))
@@ -105,12 +109,13 @@ def _ai_fix(editor, input_file, output):
 
 
 def _ai_generate(editor, description, output):
-    """Build a diagram from a natural-language description via matrix-safe."""
-    from diagram_agent.corrector import Corrector, MatrixSafeError
+    """Build a diagram from a natural-language description with the model."""
+    from diagram_agent.corrector import AGENT_ERRORS, Corrector
     try:
         transcript = Corrector().generate(description, editor.detect_type(description))
-    except MatrixSafeError as exc:
-        raise SystemExit(f"⚠️  matrix-safe unavailable ({exc}). Start it on :8765 first.")
+    except AGENT_ERRORS as exc:
+        logger.error("model unavailable: %s", exc)
+        raise SystemExit(f"⚠️  Model unavailable ({exc}).")
     _print_attempts(transcript)
     if not output:
         print(transcript.diagram)
@@ -127,8 +132,8 @@ if __name__ == "__main__":
     @click.argument("input_file", required=False)
     @click.option("--convert-to", help="Target diagram type (component, deployment, sequence, etc.)")
     @click.option("--output", "-o", help="Output file")
-    @click.option("--ai-fix", is_flag=True, help="Repair INPUT_FILE using matrix-safe.")
-    @click.option("--generate", "generate_desc", help="Build a diagram from a description (matrix-safe).")
+    @click.option("--ai-fix", is_flag=True, help="Repair INPUT_FILE using the local model.")
+    @click.option("--generate", "generate_desc", help="Build a diagram from a description with the local model.")
     def cli(input_file, convert_to, output, ai_fix, generate_desc):
         editor = PlantUMLEditor()
         if generate_desc:

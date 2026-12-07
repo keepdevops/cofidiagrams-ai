@@ -10,6 +10,33 @@ from diagram_agent import prompts
 from diagram_agent.plantuml import ValidationResult
 
 
+class PartsTest(unittest.TestCase):
+    """Each prompt also carries its parts, for engines that apply a chat template."""
+
+    DIAGRAM = "@startuml\nA -> B\n@enduml"
+
+    def all_prompts(self):
+        result = ValidationResult(False, "Syntax Error", 2)
+        return (prompts.generate_prompt("x"), prompts.fix_prompt(self.DIAGRAM, result),
+                prompts.convert_prompt("x"), prompts.mermaid_prompt("x"),
+                prompts.activity_state_prompt(self.DIAGRAM),
+                prompts.state_retry_prompt(self.DIAGRAM, self.DIAGRAM, "e"),
+                prompts.lean_fix_prompt("x", ["e"]))
+
+    def test_every_prompt_exposes_its_parts_without_chatml(self) -> None:
+        for p in self.all_prompts():
+            for part in (p.system, p.user, p.prefill):
+                self.assertTrue(part)
+                self.assertNotIn("<|im_", part)
+            self.assertTrue(p.prefill.startswith("```"))
+
+    def test_the_string_form_is_the_same_chatml_matrix_safe_already_gets(self) -> None:
+        for p in self.all_prompts():
+            self.assertEqual(p, f"<|im_start|>system\n{p.system}<|im_end|>\n"
+                                f"<|im_start|>user\n{p.user}<|im_end|>\n"
+                                f"<|im_start|>assistant\n{p.prefill}")
+
+
 class OpenerTest(unittest.TestCase):
     def test_niche_openers(self) -> None:
         self.assertEqual(prompts.opener_for("mindmap"), "@startmindmap")

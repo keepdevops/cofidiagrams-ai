@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import logging
-import os
 import sys
-from pathlib import Path
 
+from diagram_agent.engine.client import load_config
 from diagram_agent.engine.compute.errors import EngineError
-from diagram_agent.engine.compute.settings import EngineConfig, parse_config
+from diagram_agent.engine.compute.settings import EngineConfig
 from diagram_agent.engine.data import process
 from diagram_agent.engine.data.llama_http import LlamaHttp
 from diagram_agent.engine.ui import messages
@@ -38,9 +37,8 @@ def _run(args: list[str], cfg: EngineConfig) -> int:
 def main(args: list[str]) -> int:
     # Warnings only: a failure is reported as one plain sentence below.
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-    root = str(Path(__file__).resolve().parents[3])
     try:
-        return _run(args, parse_config(os.environ, root, os.path.expanduser("~")))
+        return _run(args, load_config())
     except (EngineError, OSError) as exc:
         logger.debug("command failed", exc_info=exc)
         print(str(exc), file=sys.stderr)

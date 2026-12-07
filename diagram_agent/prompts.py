@@ -1,9 +1,10 @@
-"""Prompt construction for matrix-safe.
+"""Prompt construction for the model.
 
-matrix-safe's llama_cpp backend posts the RAW prompt to llama-server's
-`/completion` endpoint (no chat template applied). So we apply ChatML ourselves
-— the format Qwen2.5-Coder was trained on — and prime the assistant turn with a
-```plantuml fence so the model starts emitting the diagram immediately.
+Every builder returns a Prompt: its parts (system, user, and the start of the
+assistant's answer) for the built-in agent, which lets each model apply its own
+chat template, and as a string the ChatML that matrix-safe is sent unchanged.
+The assistant turn is primed with a code fence so the model starts emitting the
+diagram immediately.
 """
 from __future__ import annotations
 
@@ -63,16 +64,27 @@ _SYSTEM = (
 )
 
 
-def _chatml_open(user: str, opener: str = "@startuml") -> str:
-    """Wrap a user instruction in ChatML and prime the fence with `opener`."""
-    return (
-        f"<|im_start|>system\n{_SYSTEM}<|im_end|>\n"
-        f"<|im_start|>user\n{user}<|im_end|>\n"
-        f"<|im_start|>assistant\n```plantuml\n{opener}\n"
-    )
+class Prompt(str):
+    """ChatML text that also keeps its parts. String methods return a plain str."""
+
+    system: str
+    user: str
+    prefill: str
+
+    def __new__(cls, system: str, user: str, prefill: str) -> "Prompt":
+        self = super().__new__(cls, f"<|im_start|>system\n{system}<|im_end|>\n"
+                                    f"<|im_start|>user\n{user}<|im_end|>\n"
+                                    f"<|im_start|>assistant\n{prefill}")
+        self.system, self.user, self.prefill = system, user, prefill
+        return self
 
 
-def _chatml(user: str) -> str:  # back-compat: standard @startuml priming
+def _chatml_open(user: str, opener: str = "@startuml") -> Prompt:
+    """A PlantUML instruction, with the answer primed by `opener`."""
+    return Prompt(_SYSTEM, user, f"```plantuml\n{opener}\n")
+
+
+def _chatml(user: str) -> Prompt:  # back-compat: standard @startuml priming
     return _chatml_open(user, "@startuml")
 
 
@@ -127,14 +139,14 @@ _MERMAID_SYSTEM = (
 )
 
 
-def mermaid_prompt(text: str, fmt: str | None = None) -> str:
+def mermaid_prompt(text: str, fmt: str | None = None) -> Prompt:
     src = fmt or "text"
-    return (
-        f"<|im_start|>system\n{_MERMAID_SYSTEM}<|im_end|>\n"
-        f"<|im_start|>user\nConvert the following {src} into the most appropriate "
+    return Prompt(
+        _MERMAID_SYSTEM,
+        f"Convert the following {src} into the most appropriate "
         "Mermaid diagram, capturing its structure and relationships.\n\n"
-        f"Input:\n{text.strip()}<|im_end|>\n"
-        f"<|im_start|>assistant\n```mermaid\n"
+        f"Input:\n{text.strip()}",
+        "```mermaid\n",
     )
 
 
@@ -225,9 +237,9 @@ _LEAN_SYSTEM = (
 
 def lean_fix_prompt(source: str, errors: list[str]) -> str:
     listed = "\n".join(f"- {e}" for e in errors)
-    return (
-        f"<|im_start|>system\n{_LEAN_SYSTEM}<|im_end|>\n"
-        f"<|im_start|>user\nLean reports these problems:\n{listed}\n\n"
-        f"Lean file:\n```lean\n{source.rstrip()}\n```<|im_end|>\n"
-        "<|im_start|>assistant\n```lean\n"
+    return Prompt(
+        _LEAN_SYSTEM,
+        f"Lean reports these problems:\n{listed}\n\n"
+        f"Lean file:\n```lean\n{source.rstrip()}\n```",
+        "```lean\n",
     )
