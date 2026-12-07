@@ -13,6 +13,7 @@ import {
 import { toPng, toSvg } from 'html-to-image';
 import '@xyflow/react/dist/style.css';
 import { toReactFlow, uid } from '../lib/graphModel.js';
+import { canvasBackground } from '../hooks/useCanvasTheme.js';
 import EditableNode from './EditableNode.jsx';
 import EditableEdge from './EditableEdge.jsx';
 
@@ -44,7 +45,7 @@ function downloadDataUrl(dataUrl, name) {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
-export default function GraphCanvas({ model, resetKey, onModel, exportRef }) {
+export default function GraphCanvas({ colorMode = 'dark', model, resetKey, onModel, exportRef }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
   const nodesRef = useRef([]);
@@ -109,7 +110,7 @@ export default function GraphCanvas({ model, resetKey, onModel, exportRef }) {
       const vp = getViewportForBounds(bounds, w, h, 0.5, 2, PAD);
       const el = document.querySelector('.graph-canvas .react-flow__viewport');
       const dataUrl = await fn(el, {
-        backgroundColor: '#2f3147', width: w, height: h,
+        backgroundColor: canvasBackground(el), width: w, height: h,
         style: { width: w, height: h, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
       });
       downloadDataUrl(dataUrl, `diagram.${ext}`);
@@ -132,6 +133,7 @@ export default function GraphCanvas({ model, resetKey, onModel, exportRef }) {
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         deleteKeyCode={['Delete', 'Backspace']}
+        colorMode={colorMode}
         fitView
         proOptions={{ hideAttribution: true }}
       >

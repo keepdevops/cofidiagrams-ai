@@ -40,6 +40,14 @@ export default function useLeanFlow({ src, setSrc, block, blockIdx, setBlockIdx,
 
   // Editor's diagram -> Lean: a state diagram converts directly, a flowchart is
   // drafted first, anything else is refused with a message.
+  // Fix / Convert's "Diagram → Lean 4": route the selected block by its kind.
+  const toLean = (blk = block, fullSrc = src, idx = blockIdx) => {
+    if (!blk) { say('No diagram in the source to turn into Lean', 'warn'); return; }
+    const kind = leanKind(blk.code, blk.lang);
+    if (kind === 'flowchart') { setMode('state'); draftAndExport(blk, fullSrc, idx); return; }
+    lean.run(blk, blk.lang); // state diagrams, and anything else for its precise error
+  };
+
   const startFrom = (text) => {
     const blk = extractBlocks(text)[0];
     setSrc(text);
@@ -54,5 +62,5 @@ export default function useLeanFlow({ src, setSrc, block, blockIdx, setBlockIdx,
     say(`Lean needs a state diagram or a flowchart (PlantUML or Mermaid); the editor holds a ${kind} diagram`, 'warn');
   };
 
-  return { draftAndExport, applyFix, startFrom };
+  return { draftAndExport, applyFix, startFrom, toLean };
 }

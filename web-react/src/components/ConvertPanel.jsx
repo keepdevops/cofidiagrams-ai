@@ -22,6 +22,7 @@ import { generate } from '../lib/agentClient.js';
 import useLeanExport from '../hooks/useLeanExport.js';
 import LeanResults from './LeanResults.jsx';
 import LeanOutputHead from './LeanOutputHead.jsx';
+import LeanStatechart from './LeanStatechart.jsx';
 import useLeanFix from '../hooks/useLeanFix.js';
 import { lean4 } from '../lib/leanLang.js';
 import useLeanFlow from '../hooks/useLeanFlow.js';
@@ -51,7 +52,7 @@ sequenceDiagram
 \`\`\`
 `;
 
-export default function ConvertPanel({ onOpenInEditor, leanRequest = null, onLeanTaken = () => {} }) {
+export default function ConvertPanel({ onOpenInEditor, server, leanRequest = null, onLeanTaken = () => {} }) {
   const [src, setSrc] = useState(SAMPLE);
   const [out, setOut] = useState('');
   const [mode, setMode] = useState('format'); // 'format' | 'type' | 'generate' | 'state' | 'lean'
@@ -123,7 +124,7 @@ export default function ConvertPanel({ onOpenInEditor, leanRequest = null, onLea
   const runConvert = () => {
     fix.reset();
     if (!block) { say('No diagram block detected', 'warn'); return; }
-    if (mode === 'lean') { draft.reset(); lean.run(block, srcFmt); return; }
+    if (mode === 'lean') { draft.reset(); flow.toLean(); return; }
     if (mode === 'state') { lean.reset(); flow.draftAndExport(); return; }
     try {
       if (mode === 'format') {
@@ -288,6 +289,7 @@ export default function ConvertPanel({ onOpenInEditor, leanRequest = null, onLea
             <div className="convert-edit">
               <Editor key={lean.isLean ? 'lean' : 'diagram'} value={out} onChange={setOut} language={lean.isLean ? leanLang : null} />
             </div>
+            {lean.isLean && out && <LeanStatechart lean={out} server={server} />}
           </div>
         </Split>
       </div>

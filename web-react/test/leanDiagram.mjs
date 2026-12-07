@@ -3,6 +3,7 @@
 // Pure functions, no browser. Run: node test/leanDiagram.mjs
 import assert from 'node:assert/strict';
 import { isLean, leanToPlantuml } from '../src/lib/leanDiagram.js';
+import { parseGraph } from '../src/lib/graphParse.js';
 
 let failed = 0;
 const check = (name, fn) => {
@@ -131,6 +132,13 @@ check('an arm naming an unknown state is refused with its line', () => {
   const t = 'inductive State where\n  | a\ndef init : State := .a\n'
     + 'def step : State → Event → Option State\n  | .a, .go => some .zz\n  | _, _ => none';
   assert.throws(() => leanToPlantuml(t), /line 5.*zz/);
+});
+
+check('parseGraph (Graph + Designer import) reads Lean as its state diagram', () => {
+  const g = parseGraph(ESP32);
+  const labels = g.nodes.map((n) => n.label);
+  for (const s of ['off', 'connecting', 'broadcasting']) assert.ok(labels.includes(s), `missing ${s}: ${labels}`);
+  assert.equal(g.edges.filter((e) => e.label === 'wifiUp').length, 1);
 });
 
 if (failed) { console.log(`${failed} failed`); process.exitCode = 1; }

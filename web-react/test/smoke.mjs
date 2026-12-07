@@ -121,11 +121,11 @@ await click('Editor tab', '.seg button:has-text("Editor")');
 log('--- Code → diagram ---');
 await click('Code tab', '.seg button:has-text("Code")');
 try {
-  await page.waitForSelector('.convert-bar label:has-text("Diagram") select', { timeout: 25000 });
+  await page.waitForSelector('.convert-bar label:has-text("Diagram"):visible select', { timeout: 25000 });
   log('  ✓ code view loaded');
 } catch (e) { errors.push(`code view: ${e.message.split('\n')[0]}`); log('  ✗ code view failed'); }
 await select('Code: language = python', '.convert-bar label:has-text("Language") select', 'python');
-await select('Code: diagram = callgraph', '.convert-bar label:has-text("Diagram") select', 'callgraph');
+await select('Code: diagram = callgraph', '.convert-bar label:has-text("Diagram"):visible select', 'callgraph');
 await select('Code: as mermaid', '.convert-bar select:has(option[value="mermaid"])', 'mermaid');
 await select('Code: as plantuml', '.convert-bar select:has(option[value="mermaid"])', 'plantuml');
 await click('Code: Generate ✦', '.convert-bar button:has-text("Generate")');

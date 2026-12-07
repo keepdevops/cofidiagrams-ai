@@ -32,7 +32,8 @@ export default function useLeanExport({ setOut, setBusy, say }) {
   // `label` prefixes the status (e.g. which fix was just applied).
   const run = async (block, srcFmt, label = '') => {
     const problem = leanBlockProblem(block.code, srcFmt);
-    if (problem) { say(problem, 'warn'); return; }
+    // Clear the previous Lean (and its statechart): it described another diagram.
+    if (problem) { setOut(''); reset(); say(problem, 'warn'); return; }
     setBusy(true);
     say('Converting the state diagram to Lean 4…', 'info');
     try {

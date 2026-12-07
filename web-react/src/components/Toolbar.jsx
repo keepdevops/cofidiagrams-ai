@@ -13,6 +13,7 @@ const TABS = [
   ['graph', 'Graph'],
   ['designer', 'Designer'],
   ['code', 'Code'],
+  ['matrix', 'Matrix'],
 ];
 
 export default function Toolbar({ view, onView, file, swarmInfo, settings }) {

@@ -4,9 +4,10 @@
 // PNG/SVG, and opens/saves the layout-capable .graph.json (structure + positions).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ThemeToggle from './ThemeToggle.jsx';
+import { useCanvasTheme } from '../hooks/useCanvasTheme.js';
 import GraphCanvas from './GraphCanvas.jsx';
 import { parseGraph } from '../lib/graphParse.js';
-import { isLean, leanToPlantuml } from '../lib/leanDiagram.js';
 import { serializeGraph } from '../lib/graphSerialize.js';
 import { autoLayout } from '../lib/graphLayout.js';
 import { addNode, uid } from '../lib/graphModel.js';
@@ -17,6 +18,7 @@ const APPROX = new Set(['sequence', 'mindmap']);
 const dirFor = (type) => (type === 'mindmap' || type === 'wbs' || type === 'sequence' ? 'LR' : 'TB');
 
 export default function GraphView({ text, onApply, setStatus, forceImport, onConsumed }) {
+  const [theme, toggleTheme] = useCanvasTheme();
   const [model, setModel] = useState(null);
   const [resetKey, setResetKey] = useState(0);
   const [target, setTarget] = useState('plantuml');
@@ -31,8 +33,7 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
     const src = textRef.current || '';
     if (!src.trim()) { setStatus?.('Editor is empty — nothing to import', 'warn'); return; }
     try {
-      // Lean state machines import as the state diagram they describe.
-      const parsed = parseGraph(isLean(src) ? leanToPlantuml(src).diagram : src);
+      const parsed = parseGraph(src);
       const m = autoLayout(parsed, dirFor(parsed.type));
       if (m.nodes.length === 0) { setStatus?.('No graph-style nodes found in the diagram', 'warn'); return; }
       reset(m);
@@ -99,7 +100,7 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
   };
 
   return (
-    <div className="graphview">
+    <div className={`graphview theme-${theme}`}>
       <div className="convert-bar">
         <button type="button" onClick={importFromEditor}>↻ Import from editor</button>
         <button type="button" onClick={onAddNode} disabled={!model}>+ Node</button>
@@ -110,6 +111,7 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
         <span className="hint">drag · connect via handles · dbl-click to rename/label · ⌫ delete</span>
         <button type="button" onClick={() => exportImage('png')} disabled={!model}>Export PNG</button>
         <button type="button" onClick={() => exportImage('svg')} disabled={!model}>Export SVG</button>
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <button type="button" onClick={openGraph}>Open .json</button>
         <button type="button" onClick={saveGraph} disabled={!model}>Save .json</button>
         <label>
@@ -124,7 +126,7 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
       </div>
       <div className="graph-host">
         {model
-          ? <GraphCanvas model={model} resetKey={resetKey} onModel={setModel} exportRef={exportRef} />
+          ? <GraphCanvas colorMode={theme} model={model} resetKey={resetKey} onModel={setModel} exportRef={exportRef} />
           : <div className="preview-empty">Import a diagram to start editing</div>}
       </div>
     </div>

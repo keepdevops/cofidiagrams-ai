@@ -50,7 +50,7 @@ export default function ConvertBar({
         <option value="type">PlantUML type → type</option>
         <option value="generate">Generate from text</option>
         <option value="state">Activity → State (AI)</option>
-        <option value="lean">State → Lean 4</option>
+        <option value="lean">Diagram → Lean 4 + statechart</option>
       </select>
     </label>
 
@@ -93,7 +93,7 @@ export default function ConvertBar({
       </button>
     ) : mode === 'lean' ? (
       <button type="button" onClick={runConvert} disabled={busy}
-        title="Translate a PlantUML state diagram into Lean 4 with checkable theorems (no model)">
+        title="State diagrams translate to Lean 4 with checkable theorems (no model); flowcharts get a state diagram drafted by the model first. The statechart is drawn under the Lean.">
         Convert to Lean
       </button>
     ) : (

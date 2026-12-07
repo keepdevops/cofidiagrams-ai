@@ -24,6 +24,8 @@ const GraphView = lazy(() => import('./components/GraphView.jsx'));
 const CodeView = lazy(() => import('./components/CodeView.jsx'));
 // The visual Designer (React Flow + palette/inspector) loads with its tab.
 const DesignerView = lazy(() => import('./components/DesignerView.jsx'));
+// matrix-safe's own UI, framed; mounted on first visit, then kept alive.
+const MatrixView = lazy(() => import('./components/MatrixView.jsx'));
 import { useAgent } from './hooks/useAgent.js';
 import { agentBase, setAgentBase } from './lib/agentClient.js';
 import { DEFAULT_DIAGRAM } from './lib/examples.js';
@@ -44,7 +46,9 @@ export default function App() {
   const [status, setStatusState] = useState({ text: 'Ready', kind: 'info' });
   const [swarmInfo, setSwarmInfo] = useState(undefined); // undefined=checking, null=offline
   const [logOpen, setLogOpen] = useState(false);
-  const [view, setView] = useState('editor'); // 'editor' | 'convert' | 'graph' | 'code'
+  const [view, setView] = useState('editor'); // 'editor' | 'convert' | 'graph' | 'designer' | 'code' | 'matrix'
+  const [matrixOpened, setMatrixOpened] = useState(false);
+  useEffect(() => { if (view === 'matrix') setMatrixOpened(true); }, [view]);
   const [pendingGraphImport, setPendingGraphImport] = useState(false);
 
   // File document state.
@@ -176,9 +180,16 @@ export default function App() {
       <div style={{ display: view === 'convert' ? 'contents' : 'none' }}>
         <ConvertPanel
           onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded converted diagram', 'ok'); }}
-          leanRequest={leanRequest} onLeanTaken={() => setLeanRequest(null)}
+          server={serverBase} leanRequest={leanRequest} onLeanTaken={() => setLeanRequest(null)}
         />
       </div>
+      {matrixOpened && (
+        <div style={{ display: view === 'matrix' ? 'contents' : 'none' }}>
+          <Suspense fallback={<div className="preview-empty">Loading matrix-safe…</div>}>
+            <MatrixView />
+          </Suspense>
+        </div>
+      )}
       {view === 'graph' ? (
         <Suspense fallback={<div className="preview-empty" style={{ padding: 24 }}>Loading graph editor…</div>}>
           <GraphView
@@ -204,7 +215,7 @@ export default function App() {
             onOpenInGraph={(t) => { onEditText(t); setPendingGraphImport(true); setView('graph'); }}
           />
         </Suspense>
-      ) : view === 'convert' ? null : (
+      ) : view === 'convert' || view === 'matrix' ? null : (
         <>
           <EditorBar
             onExample={onExample}

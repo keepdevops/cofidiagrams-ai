@@ -6,6 +6,7 @@
 import { detectFormat } from './mdBlocks.js';
 import { detectPlantumlType, detectMermaidType } from './convert.js';
 import { emptyModel, nodeId } from './graphModel.js';
+import { isLean, leanToPlantuml } from './leanDiagram.js';
 
 const strip = (code) =>
   (code || '')
@@ -144,6 +145,8 @@ function parseSequence(code, format) {
 
 // Top-level: detect format + type and dispatch.
 export function parseGraph(source) {
+  // Lean state machines import as the state diagram they describe.
+  if (isLean(source)) return parseGraph(leanToPlantuml(source).diagram);
   const text = source || '';
   const format = detectFormat(text) === 'mermaid' ? 'mermaid' : 'plantuml';
   let type = format === 'mermaid' ? detectMermaidType(text) : detectPlantumlType(text);

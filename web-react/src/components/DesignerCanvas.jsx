@@ -11,6 +11,7 @@ import {
 import { toPng, toSvg } from 'html-to-image';
 import '@xyflow/react/dist/style.css';
 import { toReactFlow, uid } from '../lib/graphModel.js';
+import { canvasBackground } from '../hooks/useCanvasTheme.js';
 import ShapeNode from './ShapeNode.jsx';
 import GroupNode from './GroupNode.jsx';
 import EditableEdge from './EditableEdge.jsx';
@@ -54,7 +55,7 @@ const downloadDataUrl = (dataUrl, name) => {
   document.body.appendChild(a); a.click(); a.remove();
 };
 
-export default function DesignerCanvas({ model, resetKey, onModel, onSelect, onSelectIds, onAddShape, exportRef }) {
+export default function DesignerCanvas({ colorMode = 'dark', model, resetKey, onModel, onSelect, onSelectIds, onAddShape, exportRef }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
   const nodesRef = useRef([]);
@@ -130,7 +131,7 @@ export default function DesignerCanvas({ model, resetKey, onModel, onSelect, onS
       const h = Math.max(bounds.height + PAD * 2, 150);
       const vp = getViewportForBounds(bounds, w, h, 0.5, 2, PAD);
       const el = document.querySelector('.designer-canvas .react-flow__viewport');
-      const url = await fn(el, { backgroundColor: '#2f3147', width: w, height: h, style: { width: w, height: h, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` } });
+      const url = await fn(el, { backgroundColor: canvasBackground(el), width: w, height: h, style: { width: w, height: h, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` } });
       downloadDataUrl(url, `diagram.${ext}`);
     };
     exportRef.current = { toPng: render(toPng, 'png'), toSvg: render(toSvg, 'svg') };
@@ -152,6 +153,7 @@ export default function DesignerCanvas({ model, resetKey, onModel, onSelect, onS
         onPaneClick={onPaneClick}
         onSelectionChange={onSelectionChange}
         deleteKeyCode={['Delete', 'Backspace']}
+        colorMode={colorMode}
         fitView
         proOptions={{ hideAttribution: true }}
       >
