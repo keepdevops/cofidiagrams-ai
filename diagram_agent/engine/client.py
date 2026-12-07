@@ -25,6 +25,7 @@ class EngineClient:
     def __init__(self, cfg: EngineConfig):
         self.cfg = cfg
         self.http = LlamaHttp(cfg.url)
+        self.last_model: str | None = None  # the one the latest reply came from
 
     def generate(self, model: str, prompt: str, *, temperature: float | None = None,
                  max_tokens: int | None = None) -> str:
@@ -39,6 +40,7 @@ class EngineClient:
         requested = model if model != self.cfg.model else None
         chosen = choose_model(self.http.models(), requested or None, self.cfg.model)
         body = build_request(system, user, prefill, chosen, temperature, max_tokens)
+        self.last_model = chosen
         return "".join(self.http.stream(body))
 
     def health(self) -> dict:

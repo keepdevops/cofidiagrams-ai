@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from dataclasses import dataclass, field
 
 from diagram_agent import prompts
@@ -24,6 +25,7 @@ from diagram_agent.lean.emit_user_props import HELPER_NAMES
 from diagram_agent.engine.client import EngineClient, load_config
 from diagram_agent.engine.compute.errors import EngineError
 from diagram_agent.engine.compute.settings import DEFAULT_MODEL
+from diagram_agent.engine.data import history
 from diagram_agent.lean.fix_loop import extract_lean, fix_lean
 from diagram_agent.plantuml import ValidationResult
 from diagram_agent.renderers.base import get_validator
@@ -97,6 +99,7 @@ class Corrector:
         self.client = (EngineClient(load_config()) if self.s.engine == "builtin"
                        else MatrixSafeClient(base_url=self.s.matrix_url))
         self.validator = get_validator(self.s)
+        self._calls: list[tuple[str, float]] = []  # (model, seconds) not yet recorded
 
     # -- public API ----------------------------------------------------------
 
@@ -114,6 +117,9 @@ class Corrector:
         return state
 
     def fix(self, text: str) -> Transcript:
+        return self._recorded("fix", self._fix(text))
+
+    def _fix(self, text: str) -> Transcript:
         if not text or not text.strip():
             raise ValueError("fix() requires non-empty diagram text")
         # Deterministic pre-pass: repair common artifacts (doubled quotes, packed
@@ -128,6 +134,9 @@ class Corrector:
         return self._loop(seed=normalized, initial=result)
 
     def generate(self, description: str, diagram_type: str | None = None) -> Transcript:
+        return self._recorded("generate", self._generate(description, diagram_type))
+
+    def _generate(self, description: str, diagram_type: str | None) -> Transcript:
         if not description or not description.strip():
             raise ValueError("generate() requires a non-empty description")
         diagram = self._ask(prompts.generate_prompt(description, diagram_type),
@@ -143,6 +152,10 @@ class Corrector:
         return t
 
     def convert(self, text: str, target: str = "plantuml", fmt: str | None = None) -> Transcript:
+        task = target if target in ("mermaid", "state") else "convert"
+        return self._recorded(task, self._convert(text, target, fmt))
+
+    def _convert(self, text: str, target: str, fmt: str | None) -> Transcript:
         """Convert pasted content (markdown/json/yaml/…) into a diagram.
 
         target='plantuml' uses native wrapping (json/yaml) or a mind-map (markdown)
@@ -181,10 +194,7 @@ class Corrector:
         return t
 
     def _convert_mermaid(self, text: str, fmt: str) -> Transcript:
-        completion = self.client.generate(
-            self.s.agent, prompts.mermaid_prompt(text, fmt),
-            temperature=self.s.temperature, max_tokens=self.s.max_tokens,
-        )
+        completion = self._call(prompts.mermaid_prompt(text, fmt), self.s.max_tokens)
         diagram = extract_mermaid(completion)
         if diagram is None:
             return Transcript(False, "", note=f"Could not convert {fmt} to Mermaid.")
@@ -218,9 +228,10 @@ class Corrector:
             raise ValueError("lean_fix() requires non-empty Lean source")
 
         def ask(prompt: str) -> str | None:
-            return extract_lean(self.client.generate(self.s.agent, prompt, temperature=self.s.temperature,
-                                                     max_tokens=self.s.lean_max_tokens))
-        return fix_lean(source, ask, lambda src: check_lean(src, self.s.lean_url), self.s.max_iters, should_stop)
+            return extract_lean(self._call(prompt, self.s.lean_max_tokens))
+        result = fix_lean(source, ask, lambda src: check_lean(src, self.s.lean_url), self.s.max_iters, should_stop)
+        self._record("lean_fix", [a["ok"] for a in result["attempts"]])
+        return result
 
     # -- internals -----------------------------------------------------------
 
@@ -244,11 +255,25 @@ class Corrector:
     def _ask(self, prompt: str, opener: str = "@startuml") -> str | None:
         """One model call. Reassembles the diagram using the primed `opener`.
         Propagates AGENT_ERRORS so outages surface (never silently empty)."""
-        completion = self.client.generate(
-            self.s.agent, prompt,
-            temperature=self.s.temperature, max_tokens=self.s.max_tokens,
-        )
-        return diagram_from_primed(completion, opener)
+        return diagram_from_primed(self._call(prompt, self.s.max_tokens), opener)
+
+    def _call(self, prompt: str, max_tokens: int) -> str:
+        started = time.monotonic()
+        reply = self.client.generate(self.s.agent, prompt, temperature=self.s.temperature,
+                                     max_tokens=max_tokens)
+        model = getattr(self.client, "last_model", None) or self.s.agent
+        self._calls.append((model, time.monotonic() - started))
+        return reply
+
+    def _recorded(self, task: str, transcript: Transcript) -> Transcript:
+        self._record(task, [a.result.ok for a in transcript.attempts])
+        return transcript
+
+    def _record(self, task: str, verdicts: list[bool]) -> None:
+        """Note which model did what. Mermaid is only header-checked here."""
+        calls, self._calls = self._calls, []
+        if calls:
+            history.record_calls(load_config().history_path, task, calls, verdicts, task != "mermaid")
 
     def _validate(self, text: str) -> ValidationResult:
         return self.validator.validate(text)
