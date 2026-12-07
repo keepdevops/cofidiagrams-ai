@@ -6,6 +6,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { getRenderer } from '../renderers/index.js';
 import ZoomPane from './ZoomPane.jsx';
+import { useTheme } from '../hooks/useTheme.js';
+import { themeToken } from '../lib/data/themeStore.js';
+import { darkenErrorSvg, recolorErrorBox } from '../lib/compute/diagramTheme.js';
 
 const DEBOUNCE_MS = 500;
 
@@ -13,6 +16,7 @@ export default function Preview({ text, server, onStatus }) {
   const [svg, setSvg] = useState('');
   const [error, setError] = useState(null);
   const timerRef = useRef(null);
+  const theme = useTheme();
 
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -27,8 +31,9 @@ export default function Preview({ text, server, onStatus }) {
     timerRef.current = setTimeout(async () => {
       onStatus?.('Rendering…', 'info');
       let result;
+      const background = themeToken('--color-preview-bg');
       try {
-        result = await renderer.render(text, { server, format: 'svg' });
+        result = await renderer.render(text, { server, format: 'svg', theme, background });
       } catch (err) {
         console.error('render failed:', err);
         if (cancelled) return;
@@ -43,7 +48,8 @@ export default function Preview({ text, server, onStatus }) {
         onStatus?.(result.error.message || 'Render failed', 'error');
         if (result.svg) {
           setError(null);
-          setSvg(result.svg);
+          const card = recolorErrorBox(result.svg, themeToken('--color-card-source'), themeToken('--color-card-error'));
+          setSvg(theme === 'dark' ? darkenErrorSvg(card, background, themeToken('--color-text')) : card);
         } else {
           setSvg('');
           setError(result.error.message || 'Render failed');
@@ -53,7 +59,8 @@ export default function Preview({ text, server, onStatus }) {
       if (result.svg != null) {
         setError(null);
         setSvg(result.svg);
-        onStatus?.('Rendered', 'ok');
+        if (result.themeError) onStatus?.(`Rendered without the dark theme: ${result.themeError}`, 'warn');
+        else onStatus?.('Rendered', 'ok');
         return;
       }
       setSvg('');
@@ -66,7 +73,7 @@ export default function Preview({ text, server, onStatus }) {
     };
     // onStatus is a stable setState wrapper from App.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, server]);
+  }, [text, server, theme]);
 
   const openView = () => {
     if (!svg) { onStatus?.('Render first', 'warn'); return; }

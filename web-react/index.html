@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>cofidiagrams — Coficube</title>
+  <script>
+    // Apply the saved theme before the app loads, so light mode never flashes dark.
+    // Same key as src/lib/data/themeStore.js, which takes over once loaded.
+    try {
+      if (localStorage.getItem('plantuml-editor.canvasTheme') === 'light') document.documentElement.className = 'theme-light';
+    } catch (err) { console.error('reading the theme failed:', err); }
+  </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='12,2 21,7 12,12 3,7' fill='%237c9cff' opacity='0.95'/%3E%3Cpolygon points='3,7 12,12 12,22 3,17' fill='%237c9cff' opacity='0.55'/%3E%3Cpolygon points='21,7 12,12 12,22 21,17' fill='%237c9cff' opacity='0.78'/%3E%3C/svg%3E" />
 </head>
 <body>

@@ -1,0 +1,72 @@
+/* Design tokens. Dark is the default; `theme-light` on <html> (the header's
+   ☀ / ☾ button, lib/data/themeStore.js) swaps the colors for the whole app. */
+
+:root {
+  color-scheme: dark;
+
+  /* Colors. Status is blue / yellow / orange, never green vs red, so it reads
+     with red-green color blindness (test/colorSafe.mjs). */
+  --color-bg: #1e1e2e;
+  --color-panel: #27293d;
+  --color-panel-2: #2f3147;
+  --color-border: #3b3d57;
+  --color-text: #e4e6f1;
+  --color-muted: #9aa0c0;
+  --color-accent: #7aa2f7;
+  --color-ok: #56b4e9;
+  --color-warn: #f0e442;
+  --color-error: #ff8c42;
+  --color-preview-bg: #1e1e2e;
+  --color-image-bg: #ffffff; /* behind opened image files, which assume paper */
+  /* PlantUML's error box is black in both modes, so these never change. */
+  --color-card-source: #56b4e9;
+  --color-card-error: #ff8c42;
+
+  /* CodeMirror syntax tokens */
+  --cm-text: #e4e6f1;
+  --cm-comment: #6c7394;
+  --cm-meta: #bb9af7;
+  --cm-keyword: #7aa2f7;
+  --cm-string: #e6d27a;
+  --cm-operator: #e0af68;
+  --cm-type: #7dcfff;
+  --cm-atom: #ff9e64;
+  --cm-macro: #ff8c42;
+  --cm-punct: #9aa0c0;
+
+  /* Spacing & shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius: 8px;
+  --font-mono: 'SF Mono', 'Fira Code', Consolas, monospace;
+  --font-ui: system-ui, -apple-system, sans-serif;
+}
+
+:root.theme-light {
+  color-scheme: light;
+
+  --color-bg: #f6f7fb;
+  --color-panel: #ffffff;
+  --color-panel-2: #eceef6;
+  --color-border: #c8cbe0;
+  --color-text: #1f2335;
+  --color-muted: #5a6082;
+  --color-accent: #3b6fd8;
+  --color-ok: #0067a5;
+  --color-warn: #766000;
+  --color-error: #b34700;
+  --color-preview-bg: #ffffff;
+
+  --cm-text: #1f2335;
+  --cm-comment: #6b7089;
+  --cm-meta: #7a3fc0;
+  --cm-keyword: #2f5fc4;
+  --cm-string: #766000;
+  --cm-operator: #8f5b00;
+  --cm-type: #0b6e8f;
+  --cm-atom: #b4520a;
+  --cm-macro: #b34700;
+  --cm-punct: #5a6082;
+}

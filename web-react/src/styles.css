@@ -1,39 +1,3 @@
-:root {
-  /* Design tokens — colors (shared with the legacy web/ editor) */
-  --color-bg: #1e1e2e;
-  --color-panel: #27293d;
-  --color-panel-2: #2f3147;
-  --color-border: #3b3d57;
-  --color-text: #e4e6f1;
-  --color-muted: #9aa0c0;
-  --color-accent: #7aa2f7;
-  --color-ok: #9ece6a;
-  --color-warn: #e0af68;
-  --color-error: #f7768e;
-  --color-preview-bg: #ffffff;
-
-  /* CodeMirror syntax tokens */
-  --cm-text: #e4e6f1;
-  --cm-comment: #6c7394;
-  --cm-meta: #bb9af7;
-  --cm-keyword: #7aa2f7;
-  --cm-string: #9ece6a;
-  --cm-operator: #e0af68;
-  --cm-type: #7dcfff;
-  --cm-atom: #ff9e64;
-  --cm-macro: #f7768e;
-  --cm-punct: #9aa0c0;
-
-  /* Spacing & shape */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --radius: 8px;
-  --font-mono: 'SF Mono', 'Fira Code', Consolas, monospace;
-  --font-ui: system-ui, -apple-system, sans-serif;
-}
-
 * { box-sizing: border-box; }
 
 html, body, #root {
@@ -189,7 +153,7 @@ html, body, #root {
   padding: var(--space-4);
 }
 .preview-img { max-width: none; height: auto; display: block; user-select: none; }
-.preview-empty { color: #888; font-size: 13px; }
+.preview-empty { color: var(--color-muted); font-size: 13px; }
 .preview-error {
   max-width: 36em;
   color: var(--color-error);
@@ -301,6 +265,10 @@ html, body, #root {
 .statusbar[data-kind='ok'] { color: var(--color-ok); }
 .statusbar[data-kind='warn'] { color: var(--color-warn); }
 .statusbar[data-kind='error'] { color: var(--color-error); }
+/* A shape as well as a color, so the kind reads without color vision. */
+.statusbar[data-kind='ok']::before { content: '✓ '; }
+.statusbar[data-kind='warn']::before { content: '▲ '; }
+.statusbar[data-kind='error']::before { content: '✕ '; }
 
 /* Convert / Fix panel -------------------------------------------------- */
 .convert { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
@@ -450,21 +418,9 @@ html, body, #root {
   border-radius: var(--radius); font-size: 12px;
 }
 
-/* ---- Graph / Designer dark ⇄ light (☀ / ☾ in their bars) ------------------ */
+/* Graph / Designer */
 .graphview, .designer { background: var(--color-bg); color: var(--color-text); }
-.theme-light {
-  --color-bg: #f6f7fb;
-  --color-panel: #ffffff;
-  --color-panel-2: #eceef6;
-  --color-border: #c8cbe0;
-  --color-text: #1f2335;
-  --color-muted: #5a6082;
-  --color-accent: #3b6fd8;
-  --color-ok: #3c7f22;
-  --color-warn: #9a6200;
-  --color-error: #c2334f;
-  color-scheme: light;
-}
+.image-svg, .preview-pane img.preview-img { background: var(--color-image-bg); }
 
 /* Fix / Convert: statechart under the Lean output */
 .lean-chart { flex: 0 0 45%; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--color-border); }

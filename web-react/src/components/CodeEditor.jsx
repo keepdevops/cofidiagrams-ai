@@ -16,11 +16,11 @@ const theme = EditorView.theme(
     '&': { height: '100%', fontSize: '13px', backgroundColor: 'var(--color-panel)' },
     '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5' },
     '.cm-content': { caretColor: 'var(--color-accent)' },
+    '.cm-cursor': { borderLeftColor: 'var(--color-accent)' },
     '.cm-gutters': { backgroundColor: 'var(--color-panel)', color: 'var(--color-muted)', border: 'none' },
     '.cm-activeLine': { backgroundColor: 'var(--color-panel-2)' },
     '.cm-activeLineGutter': { backgroundColor: 'var(--color-panel-2)' },
   },
-  { dark: true },
 );
 
 const darkHl = HighlightStyle.define([

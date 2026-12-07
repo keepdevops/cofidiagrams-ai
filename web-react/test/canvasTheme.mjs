@@ -1,4 +1,4 @@
-// Graph + Designer dark/light switch: one shared, saved choice that recolors the
+// Dark/light on the Graph and Designer screens: the header's choice recolors the
 // whole screen (bar, canvas, nodes) and the exported image's background.
 // Run: SMOKE_URL=http://localhost:5180/ node test/canvasTheme.mjs
 import { chromium } from 'playwright';
@@ -66,11 +66,11 @@ await page.locator('.graphview').waitFor();
 if (await lum('.graphview', 'backgroundColor') > 100) fail('F: dark choice not kept after reload');
 else pass('F: the choice is saved across reloads');
 
-// --- the rest of the app is untouched ------------------------------------------
+// --- the same choice covers the rest of the app --------------------------------
 await toggle().click();
 await page.getByRole('button', { name: 'Editor', exact: true }).click();
-if (await lum('.toolbar', 'backgroundColor') > 100) fail('G: light Graph leaked into the app toolbar');
-else pass('G: the app chrome stays dark');
+if (await lum('.toolbar', 'backgroundColor') < 200) fail('G: light choice did not reach the app toolbar');
+else pass('G: the app chrome follows too');
 await page.evaluate(() => localStorage.removeItem('plantuml-editor.canvasTheme'));
 
 await browser.close();

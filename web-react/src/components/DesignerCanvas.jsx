@@ -11,7 +11,7 @@ import {
 import { toPng, toSvg } from 'html-to-image';
 import '@xyflow/react/dist/style.css';
 import { toReactFlow, uid } from '../lib/compute/graphModel.js';
-import { canvasBackground } from '../hooks/useCanvasTheme.js';
+import { themeToken } from '../lib/data/themeStore.js';
 import ShapeNode from './ShapeNode.jsx';
 import GroupNode from './GroupNode.jsx';
 import EditableEdge from './EditableEdge.jsx';
@@ -131,7 +131,7 @@ export default function DesignerCanvas({ colorMode = 'dark', model, resetKey, on
       const h = Math.max(bounds.height + PAD * 2, 150);
       const vp = getViewportForBounds(bounds, w, h, 0.5, 2, PAD);
       const el = document.querySelector('.designer-canvas .react-flow__viewport');
-      const url = await fn(el, { backgroundColor: canvasBackground(el), width: w, height: h, style: { width: w, height: h, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` } });
+      const url = await fn(el, { backgroundColor: themeToken('--color-panel-2', el), width: w, height: h, style: { width: w, height: h, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` } });
       downloadDataUrl(url, `diagram.${ext}`);
     };
     exportRef.current = { toPng: render(toPng, 'png'), toSvg: render(toSvg, 'svg') };

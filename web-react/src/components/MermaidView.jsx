@@ -5,15 +5,18 @@
 import { useEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import ZoomPane from './ZoomPane.jsx';
+import { useTheme } from '../hooks/useTheme.js';
+import { themeToken } from '../lib/data/themeStore.js';
+import { MERMAID_THEME, withBackground } from '../lib/compute/diagramTheme.js';
 
-// Initialise once. Dark theme matches the app; startOnLoad off — we drive
+// Initialised before each render with the app's theme; startOnLoad off — we drive
 // render() ourselves. securityLevel defaults to 'strict' (HTML in labels is
 // encoded, click handlers disabled) so an air-gapped/locked-down deployment is
 // safe by default. Set VITE_MERMAID_SECURITY=loose to re-enable rich HTML labels
 // and clickable nodes for trusted single-user use.
-mermaid.initialize({
+const configure = (theme) => mermaid.initialize({
   startOnLoad: false,
-  theme: 'dark',
+  theme: MERMAID_THEME[theme],
   securityLevel: import.meta.env.VITE_MERMAID_SECURITY || 'strict',
 });
 
@@ -23,6 +26,7 @@ export default function MermaidView({ text, onStatus }) {
   const [svg, setSvg] = useState('');
   const [error, setError] = useState(null);
   const idRef = useRef(0);
+  const theme = useTheme();
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +40,7 @@ export default function MermaidView({ text, onStatus }) {
       onStatus?.('Rendering (mermaid)…', 'info');
       try {
         const id = `mmd-${++idRef.current}`;
+        configure(theme);
         const { svg: out } = await mermaid.render(id, text);
         if (!cancelled) {
           setError(null);
@@ -52,12 +57,13 @@ export default function MermaidView({ text, onStatus }) {
       }
     }, DEBOUNCE_MS);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [text]);
+  }, [text, theme]);
 
   const downloadSvg = () => {
     if (!svg) { onStatus?.('Nothing to download yet', 'warn'); return; }
     try {
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
+      const file = withBackground(svg, themeToken('--color-preview-bg'));
+      const blob = new Blob([file], { type: 'image/svg+xml' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

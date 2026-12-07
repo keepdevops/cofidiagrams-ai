@@ -13,7 +13,7 @@ import {
 import { toPng, toSvg } from 'html-to-image';
 import '@xyflow/react/dist/style.css';
 import { toReactFlow, uid } from '../lib/compute/graphModel.js';
-import { canvasBackground } from '../hooks/useCanvasTheme.js';
+import { themeToken } from '../lib/data/themeStore.js';
 import EditableNode from './EditableNode.jsx';
 import EditableEdge from './EditableEdge.jsx';
 
@@ -110,7 +110,7 @@ export default function GraphCanvas({ colorMode = 'dark', model, resetKey, onMod
       const vp = getViewportForBounds(bounds, w, h, 0.5, 2, PAD);
       const el = document.querySelector('.graph-canvas .react-flow__viewport');
       const dataUrl = await fn(el, {
-        backgroundColor: canvasBackground(el), width: w, height: h,
+        backgroundColor: themeToken('--color-panel-2', el), width: w, height: h,
         style: { width: w, height: h, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
       });
       downloadDataUrl(dataUrl, `diagram.${ext}`);

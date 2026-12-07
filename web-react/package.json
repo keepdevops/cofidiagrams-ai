@@ -20,6 +20,7 @@
     "test:lean-diagram": "node test/leanDiagram.mjs",
     "test:matrix-tab": "node test/matrixTab.mjs",
     "test:canvas-theme": "node test/canvasTheme.mjs",
+    "test:theme": "node test/diagramTheme.mjs && node test/colorSafe.mjs && node test/globalTheme.mjs",
     "test:lib-layers": "node test/libLayers.mjs",
     "test:graph-parse": "node test/graphParse.mjs",
     "test:convert-statechart": "node test/convertStatechart.mjs",

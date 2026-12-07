@@ -1,8 +1,11 @@
-// The ☀ Light / ☾ Dark button in the Graph and Designer bars.
-export default function ThemeToggle({ theme, onToggle }) {
-  const light = theme === 'light';
+// The header's ☀ Light / ☾ Dark button: themes the whole app, diagrams included.
+import { useTheme } from '../hooks/useTheme.js';
+import { toggleTheme } from '../lib/data/themeStore.js';
+
+export default function ThemeToggle() {
+  const light = useTheme() === 'light';
   return (
-    <button type="button" onClick={onToggle} title={light ? 'Switch this screen to dark' : 'Switch this screen to light'}>
+    <button type="button" onClick={toggleTheme} title={light ? 'Switch to dark' : 'Switch to light'}>
       {light ? '☾ Dark' : '☀ Light'}
     </button>
   );

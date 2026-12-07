@@ -9,12 +9,13 @@ import { bracketMatching, indentOnInput } from '@codemirror/language';
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { plantuml } from '../lib/ui/plantumlLang.js';
 
-// Minimal dark theme; colors come from CSS vars so they match the app tokens.
+// Colors come from CSS vars, so the editor follows the app theme.
 const theme = EditorView.theme(
   {
     '&': { height: '100%', fontSize: '13px', backgroundColor: 'var(--color-panel)' },
     '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5' },
     '.cm-content': { caretColor: 'var(--color-accent)' },
+    '.cm-cursor': { borderLeftColor: 'var(--color-accent)' },
     '.cm-gutters': {
       backgroundColor: 'var(--color-panel)',
       color: 'var(--color-muted)',
@@ -31,7 +32,6 @@ const theme = EditorView.theme(
       color: 'var(--color-text)',
     },
   },
-  { dark: true }
 );
 
 // `language`: a CodeMirror LanguageSupport (default PlantUML). `onReady(view)`

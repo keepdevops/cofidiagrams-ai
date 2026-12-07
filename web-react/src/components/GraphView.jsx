@@ -4,8 +4,7 @@
 // PNG/SVG, and opens/saves the layout-capable .graph.json (structure + positions).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import ThemeToggle from './ThemeToggle.jsx';
-import { useCanvasTheme } from '../hooks/useCanvasTheme.js';
+import { useTheme } from '../hooks/useTheme.js';
 import GraphCanvas from './GraphCanvas.jsx';
 import { parseGraph } from '../lib/compute/graphParse.js';
 import { serializeGraph } from '../lib/compute/graphSerialize.js';
@@ -18,7 +17,7 @@ const APPROX = new Set(['sequence', 'mindmap']);
 const dirFor = (type) => (type === 'mindmap' || type === 'wbs' || type === 'sequence' ? 'LR' : 'TB');
 
 export default function GraphView({ text, onApply, setStatus, forceImport, onConsumed }) {
-  const [theme, toggleTheme] = useCanvasTheme();
+  const theme = useTheme();
   const [model, setModel] = useState(null);
   const [resetKey, setResetKey] = useState(0);
   const [target, setTarget] = useState('plantuml');
@@ -100,7 +99,7 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
   };
 
   return (
-    <div className={`graphview theme-${theme}`}>
+    <div className="graphview">
       <div className="convert-bar">
         <button type="button" onClick={importFromEditor}>↻ Import from editor</button>
         <button type="button" onClick={onAddNode} disabled={!model}>+ Node</button>
@@ -111,7 +110,6 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
         <span className="hint">drag · connect via handles · dbl-click to rename/label · ⌫ delete</span>
         <button type="button" onClick={() => exportImage('png')} disabled={!model}>Export PNG</button>
         <button type="button" onClick={() => exportImage('svg')} disabled={!model}>Export SVG</button>
-        <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <button type="button" onClick={openGraph}>Open .json</button>
         <button type="button" onClick={saveGraph} disabled={!model}>Save .json</button>
         <label>

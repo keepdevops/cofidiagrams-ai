@@ -8,6 +8,8 @@ import { detectFormat } from '../compute/mdBlocks.js';
 import { extractBlocks } from '../compute/mdBlocks.js';
 import { embedText, readText } from '../compute/png.js';
 import { isLean, leanToPlantuml } from '../compute/leanDiagram.js';
+import { MERMAID_THEME, themePlantuml, withBackground } from '../compute/diagramTheme.js';
+import { getTheme, themeToken } from './themeStore.js';
 
 const MARK = 'plantuml-editor-source'; // keyword for embedded source (svg comment / png tEXt)
 
@@ -17,39 +19,38 @@ const isMermaid = (source) => detectFormat(source) === 'mermaid';
 
 // ---- render helpers --------------------------------------------------------
 
-async function plantumlBytes(source, server, kind) {
-  const enc = await encodePlantUml(source);
+// Saved files look like the preview (the app's theme); `theme: 'light'` is for paper.
+async function plantumlBytes(source, server, kind, theme = getTheme()) {
+  const enc = await encodePlantUml(themePlantuml(source, theme, themeToken('--color-preview-bg')));
   const resp = await fetch(`${server.replace(/\/+$/, '')}/${kind}/${enc}`);
   if (!resp.ok) throw new Error(`PlantUML server returned ${resp.status} for ${kind}`);
   return kind === 'svg' ? resp.text() : new Uint8Array(await resp.arrayBuffer());
 }
 
-// Mermaid's config is global: put back the live preview's own (dark theme, strict
+// Mermaid's config is global: put back the live preview's own (its theme, strict
 // security) afterwards, so an export or a print never changes how the preview looks.
-async function mermaidSvg(source, theme = 'dark') {
+async function mermaidSvg(source, theme = getTheme()) {
   const mermaid = (await import('mermaid')).default;
   const previous = mermaid.mermaidAPI.getConfig();
-  mermaid.initialize({ startOnLoad: false, theme, securityLevel: 'loose' });
+  mermaid.initialize({ startOnLoad: false, theme: MERMAID_THEME[theme], securityLevel: 'loose' });
   try {
     const { svg } = await mermaid.render(`file-mmd-${Date.now()}`, source);
-    return svg;
+    return theme === 'dark' ? withBackground(svg, themeToken('--color-preview-bg')) : svg;
   } finally {
     mermaid.initialize(previous);
   }
 }
 
-// The diagram as SVG text. `paper: true` renders Mermaid with its light theme
-// (for printing); PlantUML's own output is already light. Lean is drawn as the
-// state machine it describes. Throws loudly.
+// The diagram as SVG text. `paper: true` renders it light (for printing). Lean is
+// drawn as the state machine it describes. Throws loudly.
 export async function renderSvg(source, server, { paper = false } = {}) {
-  if (isLean(source)) return plantumlBytes(leanToPlantuml(source).diagram, server, 'svg');
-  return isMermaid(source)
-    ? mermaidSvg(source, paper ? 'default' : 'dark')
-    : plantumlBytes(source, server, 'svg');
+  const theme = paper ? 'light' : getTheme();
+  if (isLean(source)) return plantumlBytes(leanToPlantuml(source).diagram, server, 'svg', theme);
+  return isMermaid(source) ? mermaidSvg(source, theme) : plantumlBytes(source, server, 'svg', theme);
 }
 
-// Rasterize an SVG to a PNG/JPEG via canvas. JPEG has no alpha, so we paint a
-// white background first to avoid black fills where the SVG was transparent.
+// Rasterize an SVG to a PNG/JPEG via canvas. The theme's background is painted
+// first: JPEG has no alpha, and light text on transparency would be unreadable.
 async function svgToRaster(svgText, mime, quality) {
   const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
   try {
@@ -63,10 +64,8 @@ async function svgToRaster(svgText, mime, quality) {
     canvas.width = img.naturalWidth || img.width || 800;
     canvas.height = img.naturalHeight || img.height || 600;
     const ctx = canvas.getContext('2d');
-    if (mime === 'image/jpeg') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
+    ctx.fillStyle = themeToken('--color-preview-bg');
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
     const blob = await new Promise((res) => canvas.toBlob(res, mime, quality));
     if (!blob) throw new Error(`canvas could not encode ${mime}`);

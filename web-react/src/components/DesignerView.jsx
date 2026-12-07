@@ -4,8 +4,7 @@
 // undo/redo, then Apply to the editor as PlantUML/Mermaid or save as .graph.json.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import ThemeToggle from './ThemeToggle.jsx';
-import { useCanvasTheme } from '../hooks/useCanvasTheme.js';
+import { useTheme } from '../hooks/useTheme.js';
 import DesignerCanvas from './DesignerCanvas.jsx';
 import Palette from './Palette.jsx';
 import Inspector from './Inspector.jsx';
@@ -20,7 +19,7 @@ const HIST_MAX = 60;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export default function DesignerView({ text, onApply, setStatus }) {
-  const [theme, toggleTheme] = useCanvasTheme();
+  const theme = useTheme();
   const [model, setModel] = useState(null);
   const [resetKey, setResetKey] = useState(0);
   const [selected, setSelected] = useState(null);
@@ -172,7 +171,7 @@ export default function DesignerView({ text, onApply, setStatus }) {
   };
 
   return (
-    <div className={`designer theme-${theme}`}>
+    <div className="designer">
       <div className="convert-bar">
         <button type="button" onClick={importFromEditor}>↻ Import</button>
         <button type="button" onClick={undo} disabled={!canUndo} title="Undo (⌘Z)">↶</button>
@@ -184,7 +183,6 @@ export default function DesignerView({ text, onApply, setStatus }) {
         <span className="spacer" />
         <button type="button" onClick={() => exportImage('png')} disabled={!model}>Export PNG</button>
         <button type="button" onClick={() => exportImage('svg')} disabled={!model}>Export SVG</button>
-        <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <button type="button" onClick={openGraph}>Open .json</button>
         <button type="button" onClick={saveGraph} disabled={!model}>Save .json</button>
         <label>as
