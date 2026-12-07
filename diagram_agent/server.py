@@ -17,6 +17,8 @@ Stdlib only. Exposes:
   POST /api/lean/fix {source}              -> {ok, source, candidate, attempts, note, warnings}
                       (model + Lean checker loop; theorem statements may not change
                        and sorry/axiom/native_decide are refused; 502 if either is down)
+  POST /api/site {text}                    -> {zip, pages, warnings}
+                      (a state diagram as a clickable static site, base64 zip; no model)
   GET  /api/health                         -> {ok, engine, agent, matrix_url, ready,
                                                models, groups, problem}
 
@@ -47,6 +49,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from diagram_agent.corrector import AGENT_ERRORS, Corrector, Settings, Transcript
 from diagram_agent.engine.compute.errors import ModelUnavailable
 from diagram_agent.lean.check import LeanCheckerError, check_lean
+from diagram_agent.website import site_payload
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("diagram_agent.server")
@@ -75,7 +78,8 @@ def _is_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-_ROUTES = ("/api/fix", "/api/generate", "/api/convert", "/api/lean/check", "/api/lean/fix")
+_ROUTES = ("/api/fix", "/api/generate", "/api/convert", "/api/lean/check", "/api/lean/fix",
+           "/api/site")
 
 
 def _check_body(route: str, body: dict) -> str | None:
@@ -85,7 +89,7 @@ def _check_body(route: str, body: dict) -> str | None:
         return "'model' must be a string"
     if route in ("/api/lean/check", "/api/lean/fix") and not _is_text(body.get("source")):
         return "missing 'source' (Lean text)"
-    if route in ("/api/fix", "/api/convert") and not _is_text(body.get("text")):
+    if route in ("/api/fix", "/api/convert", "/api/site") and not _is_text(body.get("text")):
         return "missing 'text'"
     if route == "/api/convert":
         target, fmt = body.get("target"), body.get("format")
@@ -130,6 +134,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/lean/check":
             self._lean_check(body["source"])
             return
+        if route == "/api/site":
+            self._site(body["text"])
+            return
         try:
             settings = self.settings
             if body.get("model") and settings.engine == "builtin":
@@ -173,6 +180,13 @@ class Handler(BaseHTTPRequestHandler):
             logger.error("health: %s", exc)
             self._send(200, {**base, "agent": self.settings.agent, "ready": False,
                              "models": [], "groups": {}, "problem": str(exc)})
+
+    def _site(self, text: str) -> None:
+        try:
+            self._send(200, site_payload(text))
+        except ValueError as exc:
+            logger.error("Rejected /api/site: %s", exc)
+            self._send(400, {"error": str(exc)})
 
     def _lean_check(self, source: str) -> None:
         try:

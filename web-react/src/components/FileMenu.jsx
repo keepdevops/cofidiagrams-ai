@@ -15,7 +15,9 @@ const FORMATS = [
   { value: 'jpg', label: 'JPG (.jpg)' },
   // An export, not a document format: never becomes the ⌘S format (see SaveAsRow).
   { value: 'lean', label: 'Lean 4 (.lean, state diagrams)' },
+  { value: 'site', label: 'Website (.zip, state diagrams)' },
 ];
+const EXPORTS = ['lean', 'site']; // never become the document's ⌘S format
 
 export default function FileMenu({
   name, dirty, format, busy, onFormat, onNew, onOpen, onOpenPage, onSave, onSaveAs, onPrint, onClose,
@@ -49,11 +51,11 @@ export default function FileMenu({
 
 // Name + format + button. The name starts from the current file name (without
 // its extension) each time the menu opens; Enter in the field saves. Choosing
-// Lean is kept local to this row, so the document's ⌘S format stays a diagram one.
+// an export is kept local to this row, so the document's ⌘S format stays a diagram one.
 function SaveAsRow({ name, format, busy, onFormat, onSaveAs }) {
   const [draft, setDraft] = useState(() => (name || '').replace(/\.[^.]+$/, ''));
   const [fmt, setFmt] = useState(format);
-  const choose = (v) => { setFmt(v); if (v !== 'lean') onFormat(v); };
+  const choose = (v) => { setFmt(v); if (!EXPORTS.includes(v)) onFormat(v); };
   const submit = () => onSaveAs(fmt, draft);
   return (
     <>

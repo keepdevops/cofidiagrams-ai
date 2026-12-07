@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { openFile, saveFileAs, saveTextAs, saveToHandle, supportsFS } from '../lib/data/fileAccess.js';
 import { leanFromDiagram } from '../lib/data/leanSave.js';
+import { siteFromDiagram } from '../lib/data/siteSave.js';
 import { renderSvg } from '../lib/data/fileFormats.js';
 import { openWebPage } from '../lib/data/htmlFolder.js';
 import { printDiagram } from '../lib/data/print.js';
@@ -44,6 +45,25 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
     } catch (err) {
       console.error('save as Lean failed:', err);
       setStatus(`Save as Lean failed: ${err.message}`, 'error');
+    } finally {
+      setFileBusy(false);
+    }
+  }, [text, setStatus]);
+
+  // An export like Lean: the diagram stays the document.
+  const saveSite = useCallback(async (name) => {
+    setFileBusy(true);
+    setStatus('Building the website…', 'info');
+    try {
+      const { bytes, pages, warnings } = await siteFromDiagram(text);
+      const saved = await saveTextAs(bytes, name, 'zip', 'application/zip');
+      if (!saved) { setStatus('Save cancelled', 'warn'); return; }
+      const where = saved.downloaded ? `Downloaded ${saved.name} to your Downloads folder` : `Saved ${saved.name}`;
+      const note = warnings.length ? ` Note: ${warnings.join('; ')}` : '';
+      setStatus(`${where}: ${pages} page(s). The diagram itself was not saved; use Save for that.${note}`, warnings.length ? 'warn' : 'ok');
+    } catch (err) {
+      console.error('save as website failed:', err);
+      setStatus(`Save as website failed: ${err.message}`, 'error');
     } finally {
       setFileBusy(false);
     }
@@ -128,6 +148,7 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
   const onFileSaveAs = useCallback(async (fmt, name = fileName) => {
     if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }
     if (fmt === 'lean') { saveLean(name); return; }
+    if (fmt === 'site') { saveSite(name); return; }
     setFileBusy(true);
     try {
       const saved = await saveFileAs(fmt, text, serverBase, name);
@@ -143,7 +164,7 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
     } finally {
       setFileBusy(false);
     }
-  }, [text, serverBase, fileName, saveLean, setStatus]);
+  }, [text, serverBase, fileName, saveLean, saveSite, setStatus]);
 
   const onFileSave = useCallback(async () => {
     if (!text.trim()) { setStatus('Nothing to save', 'warn'); return; }

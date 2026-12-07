@@ -94,7 +94,7 @@ export async function openFile() {
   return file ? readFileObject(file, null) : null;
 }
 
-const KNOWN_EXT_RE = /\.(puml|plantuml|mmd|txt|md|markdown|json|svg|png|jpe?g|lean)$/i;
+const KNOWN_EXT_RE = /\.(puml|plantuml|mmd|txt|md|markdown|json|svg|png|jpe?g|lean|zip)$/i;
 
 // User-typed name -> safe file name with the format's extension. Only a known
 // diagram/image extension is replaced, so "v1.2" keeps its dot; path separators
