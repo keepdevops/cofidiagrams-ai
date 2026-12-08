@@ -34,9 +34,22 @@ class _Flattener:
         self.trans = self._lower_transitions()
 
     # ---- transitions -------------------------------------------------------
+    def _refuse_dropped_labels(self) -> None:
+        """Lowering keeps a fork's targets, a join's incoming event and its outgoing
+        condition. Anything else on those arrows would vanish, so refuse it."""
+        for t in self.m.transitions:
+            source, target = self.h.pseudo.get(t.src), self.h.pseudo.get(t.dst)
+            if t.guard and (source == "fork" or target == "join"):
+                raise UnsupportedDiagram(t.line, "a condition here on a fork or join arrow isn't supported: "
+                                                 "put it on the arrow into the fork or out of the join")
+            if source == "join" and not t.auto:
+                raise UnsupportedDiagram(t.line, "an event on the arrow out of a fork or join isn't supported: "
+                                                 "put it on the arrows into the join")
+
     def _lower_transitions(self) -> list[_T]:
         kind = self.h.pseudo
         dst_of = lambda t: _end_leaf(*self.h.final_scope[t.line]) if t.line in self.h.final_scope else t.dst
+        self._refuse_dropped_labels()
         forks: dict[str, list[str]] = {}
         for t in self.m.transitions:
             if kind.get(t.src) == "fork":
@@ -53,7 +66,8 @@ class _Flattener:
             if kind.get(dst) == "fork" and dst not in forks:
                 raise UnsupportedDiagram(t.line, f"fork {dst} has no outgoing branches")
             completion = t.event == _TAU and t.src in self.h.composites
-            out.append(_T((t.src,), spread(dst), t.event, t.guard, t.line, completion))
+            actions = (t.action,) if t.action else ()
+            out.append(_T((t.src,), spread(dst), t.event, t.guard, t.line, completion, actions))
         for j in (n for n, k in kind.items() if k == "join"):
             ins = [t for t in self.m.transitions if t.dst == j]
             outs = [t for t in self.m.transitions if t.src == j]

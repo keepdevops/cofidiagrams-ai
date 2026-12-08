@@ -2,11 +2,13 @@
 // pick the language, choose a diagram type, and the local model generates a
 // validated PlantUML (or Mermaid) diagram. Switch the type and regenerate on the
 // same code. Reuses agentClient.generate + the validate/guard loop.
+// The switch at the left of the bar turns the tab around: Diagram → code.
 
 import { useRef, useState } from 'react';
 import Split from './Split.jsx';
 import Editor from './Editor.jsx';
 import CodeEditor from './CodeEditor.jsx';
+import DiagramToCode from './DiagramToCode.jsx';
 import { LANGS, detectLanguage } from '../lib/compute/codeDetect.js';
 import { CODE_DIAGRAMS, diagramFor, buildCodePrompt } from '../lib/compute/codePrompt.js';
 import { generate } from '../lib/data/agentClient.js';
@@ -27,7 +29,31 @@ class Cat(Animal):
         return "meow"
 `;
 
-export default function CodeView({ onOpenInEditor, onOpenInGraph }) {
+const DIRECTIONS = [['toDiagram', 'Code → diagram'], ['toCode', 'Diagram → code']];
+
+// Both sides stay mounted, so switching keeps what each one holds.
+export default function CodeView({ diagram, onOpenInEditor, onOpenInGraph }) {
+  const [direction, setDirection] = useState('toDiagram');
+  const switcher = (
+    <div className="seg">
+      {DIRECTIONS.map(([id, label]) => (
+        <button key={id} type="button" className={direction === id ? 'on' : ''} onClick={() => setDirection(id)}>{label}</button>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      <div className="code-side" hidden={direction !== 'toDiagram'}>
+        <CodeToDiagram switcher={switcher} onOpenInEditor={onOpenInEditor} onOpenInGraph={onOpenInGraph} />
+      </div>
+      <div className="code-side" hidden={direction !== 'toCode'}>
+        <DiagramToCode switcher={switcher} diagram={diagram} />
+      </div>
+    </>
+  );
+}
+
+function CodeToDiagram({ switcher, onOpenInEditor, onOpenInGraph }) {
   const [code, setCode] = useState(SAMPLE);
   const [langSel, setLangSel] = useState('auto');
   const [dtype, setDtype] = useState('class');
@@ -66,6 +92,7 @@ export default function CodeView({ onOpenInEditor, onOpenInGraph }) {
   return (
     <div className="convert">
       <div className="convert-bar">
+        {switcher}
         <span className="badge ok">lang: {lang}{langSel === 'auto' ? ' (auto)' : ''}</span>
         <label>
           Language

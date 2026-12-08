@@ -19,6 +19,8 @@ Stdlib only. Exposes:
                        and sorry/axiom/native_decide are refused; 502 if either is down)
   POST /api/site {text}                    -> {zip, pages, warnings}
                       (a state diagram as a clickable static site, base64 zip; no model)
+  POST /api/code {source, language}        -> {code, filename, language, check, lean, warnings}
+                      (a state diagram as code, compiled and run against every case; no model)
   GET  /api/health                         -> {ok, engine, agent, matrix_url, ready,
                                                models, groups, problem}
 
@@ -46,6 +48,7 @@ import socket
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from diagram_agent.codegen import LANGUAGES, Busy, generate_code
 from diagram_agent.corrector import AGENT_ERRORS, Corrector, Settings, Transcript
 from diagram_agent.engine.compute.errors import ModelUnavailable
 from diagram_agent.lean.check import LeanCheckerError, check_lean
@@ -79,7 +82,7 @@ def _is_text(value: object) -> bool:
 
 
 _ROUTES = ("/api/fix", "/api/generate", "/api/convert", "/api/lean/check", "/api/lean/fix",
-           "/api/site")
+           "/api/site", "/api/code")
 
 
 def _check_body(route: str, body: dict) -> str | None:
@@ -91,6 +94,11 @@ def _check_body(route: str, body: dict) -> str | None:
         return "missing 'source' (Lean text)"
     if route in ("/api/fix", "/api/convert", "/api/site") and not _is_text(body.get("text")):
         return "missing 'text'"
+    if route == "/api/code":
+        if not _is_text(body.get("source")):
+            return "missing 'source' (a state diagram)"
+        if body.get("language") not in LANGUAGES:
+            return f"'language' must be one of {', '.join(LANGUAGES)}"
     if route == "/api/convert":
         target, fmt = body.get("target"), body.get("format")
         if target not in (None, "", *_TARGETS):
@@ -136,6 +144,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route == "/api/site":
             self._site(body["text"])
+            return
+        if route == "/api/code":
+            self._code(body["source"], body["language"])
             return
         try:
             settings = self.settings
@@ -187,6 +198,19 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             logger.error("Rejected /api/site: %s", exc)
             self._send(400, {"error": str(exc)})
+
+    def _code(self, source: str, language: str) -> None:
+        try:
+            self._send(200, generate_code(source, language, self.settings.lean_url, self._client_gone))
+        except Busy as exc:
+            logger.warning("Refused /api/code: %s", exc)
+            self._send(429, {"error": str(exc)})
+        except ValueError as exc:
+            logger.error("Rejected /api/code: %s", exc)
+            self._send(400, {"error": str(exc)})
+        except Exception as exc:  # last-resort guard: log loudly, keep serving
+            logger.exception("Unhandled error on /api/code")
+            self._send(500, {"error": f"internal error: {exc}"})
 
     def _lean_check(self, source: str) -> None:
         try:

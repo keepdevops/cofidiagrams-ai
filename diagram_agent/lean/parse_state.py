@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 
 from diagram_agent.lean.flatten import flatten
+from diagram_agent.lean.labels import activity_problem, label_problem, split_label
 from diagram_agent.lean.model import FINAL, Hierarchy, StateMachine, Transition, UnsupportedDiagram
 
 _NODE = r'(\[\*\]|"[^"]+"|[\w.]+)'
@@ -30,7 +31,6 @@ _DESCRIPTION_RE = re.compile(r'^("[^"]+"|[\w.]+)\s*:')
 _STEREOTYPE_RE = re.compile(r"<<\s*(\w+)\s*>>")
 _GOAL_RE = re.compile(r"^'\s*lean-goal\s*:\s*(.+?)\s*$", re.IGNORECASE)
 _PROPERTY_RE = re.compile(r"^'\s*property\s*:\s*(.*?)\s*$", re.IGNORECASE)
-_GUARD_RE = re.compile(r"\[([^\]]*)\]")
 _HYPHEN_NAME_RE = re.compile(r"[\w.]+(?:-[\w.]+)+")
 _PSEUDO = ("choice", "fork", "join")
 _IGNORED_PREFIXES = ("skinparam ", "hide ", "show ", "scale ", "caption ", "header ",
@@ -42,15 +42,6 @@ _BLOCKS = {"legend": re.compile(r"^end\s*legend\b", re.I),
 
 def _unquote(name: str) -> str:
     return name[1:-1].strip() if name.startswith('"') else name
-
-
-def _split_label(label: str | None) -> tuple[str, str | None]:
-    """'retry [n < 3] / inc' -> ('retry', 'n < 3'). The action after '/' is dropped."""
-    text = (label or "").split("/", 1)[0]
-    guard_m = _GUARD_RE.search(text)
-    guard = guard_m.group(1).strip() if guard_m else None
-    event = _GUARD_RE.sub("", text).strip()
-    return event, guard
 
 
 class _Parser:
@@ -114,6 +105,7 @@ class _Parser:
         d = _DESCRIPTION_RE.match(line)
         if d:
             self._mention(_unquote(d.group(1)), n)
+            self._block(n, activity_problem(line[d.end():]))
             return
         hy = _HYPHEN_NAME_RE.search(line)
         if hy:
@@ -121,6 +113,11 @@ class _Parser:
             raise UnsupportedDiagram(n, f"PlantUML doesn't accept '-' in a state name: quote it "
                                         f"(\"{name}\") or use {name.replace('-', '_')}")
         raise UnsupportedDiagram(n, f"line not understood as state-diagram syntax: {line!r}")
+
+    def _block(self, n: int, problem: str | None) -> None:
+        """Fine for Lean and the website, but code generation must refuse it."""
+        if problem:
+            self.m.blockers.append((n, problem))
 
     def _mention(self, name: str, n: int = 0) -> None:
         """Add a state; on first mention it belongs to the innermost open composite."""
@@ -181,6 +178,7 @@ class _Parser:
             raise UnsupportedDiagram(n, f"state declaration not understood: {line!r}")
         self._check_scope(n, name)
         self._mention(name, n)
+        self._block(n, activity_problem(line[m.end():].lstrip().removeprefix(":")))
         if label:
             self.m.labels[name] = label
         if kind:
@@ -198,6 +196,8 @@ class _Parser:
         if src == FINAL:
             if dst == FINAL:
                 raise UnsupportedDiagram(n, "[*] --> [*] has no state to start in")
+            if (label or "").strip():
+                self._block(n, "a label on a [*] start arrow isn't supported in code generation")
             if self.scope:
                 key = (self.scope[-1][0], self.scope[-1][1])
                 if key in self.h.initials:
@@ -215,8 +215,10 @@ class _Parser:
             self.m.initial = dst
             self.m.add_state(dst)
             return
-        event, guard = _split_label(label)
-        if not event:
+        event, guard, action = split_label(label)
+        self._block(n, label_problem(label))
+        auto = not event
+        if auto:
             event = "tau"
             self.m.warnings.append(f"line {n}: {src} → {dst} has no event label; using 'tau'")
         self._check_scope(n, src)
@@ -227,7 +229,7 @@ class _Parser:
             self.h.final_scope[n] = (self.scope[-1][0], self.scope[-1][1])
         elif dst == FINAL and src not in self.m.finals:
             self.m.finals.append(src)
-        self.m.transitions.append(Transition(src, dst, event, guard, n))
+        self.m.transitions.append(Transition(src, dst, event, guard, n, action, auto))
 
 
 def parse_hierarchy(text: str) -> tuple[StateMachine, Hierarchy]:

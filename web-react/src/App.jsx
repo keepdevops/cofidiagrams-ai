@@ -222,6 +222,7 @@ export default function App() {
       ) : view === 'code' ? (
         <Suspense fallback={<div className="preview-empty" style={{ padding: 24 }}>Loading code view…</div>}>
           <CodeView
+            diagram={text}
             onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded generated diagram', 'ok'); }}
             onOpenInGraph={(t) => { onEditText(t); setPendingGraphImport(true); setView('graph'); }}
           />

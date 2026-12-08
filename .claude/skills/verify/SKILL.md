@@ -113,6 +113,16 @@ EOF
 
 The `lean preview failed` console trace for `bad.lean` is expected (not a state machine).
 
+## Diagram → code (Code tab)
+
+With the app and the Lean checker up, all five languages must end ✓ "Lean confirmed";
+with the checker unreachable (`LEAN_URL=http://127.0.0.1:1` at start, then `LEAN=off`)
+▲ "Lean did not confirm". Also checks Save, a refused diagram and the direction switch.
+
+```bash
+(cd web-react && SMOKE_URL=http://localhost:5181/ SHOTS=$T node test/diagramToCode.mjs)
+```
+
 ## Docker images and the air-gapped stack
 
 | File in `docker/` | Builds |

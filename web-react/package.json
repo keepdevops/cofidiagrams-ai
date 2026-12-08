@@ -13,6 +13,7 @@
     "test:preview": "node test/preview.mjs",
     "test:render": "node test/renderResponse.mjs && node test/serverRenderer.mjs",
     "test:convert": "node test/convert.mjs",
+    "test:code-from-diagram": "node test/codeFromDiagram.mjs",
     "test:designer": "node test/designer.mjs",
     "test:saveas": "node test/saveAs.mjs && node test/siteSave.mjs && node test/saveHtml.mjs",
     "test:print": "node test/print.mjs",

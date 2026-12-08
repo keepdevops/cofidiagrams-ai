@@ -26,6 +26,8 @@ class Transition:
     event: str          # 'tau' when the arrow had no label
     guard: str | None   # text inside [...] in the label, kept for documentation only
     line: int
+    action: str | None = None  # text after '/', used by code generation
+    auto: bool = False         # drawn with no event ('tau' is only its name)
 
 
 @dataclass
@@ -41,6 +43,7 @@ class StateMachine:
     property_lines: list[tuple[int, str]] = field(default_factory=list)  # `' property: …` (line, text)
     warnings: list[str] = field(default_factory=list)
     goal_line: int = 0                                     # line of the `' lean-goal:` comment
+    blockers: list[tuple[int, str]] = field(default_factory=list)  # (line, why no code)
     # Set only for flattened (hierarchical) diagrams, see flatten.py:
     origin: dict[str, str] = field(default_factory=dict)        # flat state -> diagram state name
     members: dict[str, list[str]] = field(default_factory=dict)  # diagram state -> flat states where active

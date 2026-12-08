@@ -58,6 +58,12 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
 - **Website from a state diagram** — File ▾ → Save As → Website (.zip): one page per
   state (the start is `index.html`), one link per arrow, no scripts. No model involved;
   the diagram is read by the Lean export's parser (`diagram_agent/website.py`).
+- **Code from a state diagram** — Code tab → Diagram → code: Python, C++, Rust, Go or
+  Bash, written by fixed rules (no model). Each result is compiled, run against every
+  state, event and yes/no mix, and Lean (`--profile lean`) confirms the expected answers.
+  The status line says how far it got. In Docker only Python and Bash can be run.
+  Meaning of conditions, actions and unlabeled arrows:
+  [design](docs/superpowers/specs/2026-12-07-diagram-to-code-design.md).
 - **Graph** and **Code** views — interactive graph editing and code→diagram.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.
@@ -125,7 +131,7 @@ models are left out. Default: `qwen2.5-coder-7b-instruct-q4_k_m` (`DIAGRAM_MODEL
 |---|---|
 | `scripts/test-renderers.sh [server\|bridge\|both]` | renderer conformance matrix |
 | `scripts/test-start-stop.sh` | start/stop lifecycle, with a stand-in model server |
-| `python -m unittest discover -s diagram_agent -p 'test_*.py'` | backend unit tests; needs `lean` ([elan](https://github.com/leanprover/elan)) and `RENDER_CONTRACT_SERVER`, or `SKIP_LEAN=1` / `SKIP_RENDER_CONTRACT=1` to skip them on purpose |
+| `python -m unittest discover -s diagram_agent -p 'test_*.py'` | backend unit tests; needs `lean` ([elan](https://github.com/leanprover/elan)) and `RENDER_CONTRACT_SERVER`, or `SKIP_LEAN=1` / `SKIP_RENDER_CONTRACT=1` to skip them on purpose. The code-generation tests also run `g++`, `rustc`, `go` and `bash` |
 | `cd web-react && npm run smoke` / `test:convert` / `test:designer` / `test:lean` / `test:state` | Playwright UI tests (`LEAN_LIVE=1` runs `test:lean` / `test:state` against the real bridge, Lean checker and model too) |
 | `python3 scripts/lean-smoke.py` | Lean export + Check with Lean end to end against a running stack with `--profile lean` |
 

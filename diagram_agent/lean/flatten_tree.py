@@ -19,6 +19,7 @@ class _T:
     guard: str | None
     line: int
     completion: bool = False
+    actions: tuple[str, ...] = ()
 
 
 @dataclass

@@ -52,6 +52,8 @@ hyphenated names (`idle-state`); :5180 check → 502 (checker only inside Docker
 - **Fork/join**: fork enters all target regions at once; join fires when all its
   sources are active (product state), lowered to transitions on product states.
 - Every lowered transition keeps the *source* line it came from.
+- Refused, because lowering would drop them (added 2026-12-07): a condition on an
+  arrow out of a fork or into a join, and an event on an arrow out of a join.
 
 ## Decided by the user
 - Concurrency supported; history rejected (2026-12-06).

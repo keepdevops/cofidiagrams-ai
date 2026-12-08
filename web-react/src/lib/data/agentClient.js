@@ -74,6 +74,11 @@ export const generate = (description, type, signal) =>
 // POST /api/site -> { zip (base64), pages, warnings }. A state diagram as a website.
 export const site = (text) => post('/api/site', { text });
 
+// POST /api/code -> { code, filename, language, check, lean, warnings }. A state
+// diagram as code, compiled and run against every case.
+export const codeFromState = (source, language, signal) =>
+  post('/api/code', { source, language }, signal);
+
 // POST /api/convert. For target 'lean4' the reply's `diagram` is Lean 4 source and
 // `warnings` lists properties that don't hold; ok=false carries the reason in `error`.
 export const convert = (text, target, signal) =>

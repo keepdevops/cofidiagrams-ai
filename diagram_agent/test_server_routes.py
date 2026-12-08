@@ -11,7 +11,9 @@ import unittest
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
+from unittest import mock
 
+from diagram_agent.codegen import Busy
 from diagram_agent.corrector import Settings
 from diagram_agent.server import Handler
 
@@ -85,6 +87,31 @@ class ConvertValidationTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(body["ok"])
         self.assertEqual(body["diagram"], text)
+
+    def test_code_needs_source_and_a_known_language(self) -> None:
+        status, body = self._post("/api/code", {"language": "python"})
+        self.assertEqual((status, "source" in body["error"]), (400, True))
+        status, body = self._post("/api/code", {"source": "[*] --> A", "language": "cobol"})
+        self.assertEqual((status, "language" in body["error"]), (400, True))
+        status, body = self._post("/api/code", {"source": "[*] --> A", "language": 3})
+        self.assertEqual(status, 400)
+
+    def test_code_refusal_names_the_line(self) -> None:
+        status, body = self._post("/api/code", {"source": "[*] --> A : go", "language": "python"})
+        self.assertEqual(status, 400)
+        self.assertIn("line 1", body["error"])
+
+    def test_code_when_busy_is_429(self) -> None:
+        with mock.patch("diagram_agent.server.generate_code", side_effect=Busy("busy: try again")):
+            status, body = self._post("/api/code", {"source": "[*] --> A", "language": "python"})
+        self.assertEqual((status, body["error"]), (429, "busy: try again"))
+
+    def test_code(self) -> None:
+        status, body = self._post("/api/code", {
+            "source": "[*] --> A\nA --> B : go", "language": "python"})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["check"]["status"], "checked")
+        self.assertIn("def step", body["code"])
 
     def test_missing_text_is_400(self) -> None:
         status, _ = self._post("/api/convert", {"target": "plantuml"})
