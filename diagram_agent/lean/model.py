@@ -19,6 +19,15 @@ class UnsupportedDiagram(ValueError):
         super().__init__(f"line {line}: {reason}" if line else reason)
 
 
+class MissingStart(UnsupportedDiagram):
+    """A composite (region) is entered without a target and has no `[*] -->`."""
+
+    def __init__(self, line: int, reason: str, composite: str, region: int) -> None:
+        super().__init__(line, reason)
+        self.composite = composite
+        self.region = region
+
+
 @dataclass(frozen=True)
 class Transition:
     src: str
@@ -80,6 +89,7 @@ class Hierarchy:
     initials: dict[tuple[str, int], tuple[str, int]] = field(default_factory=dict)  # (C, r) -> (state, line)
     final_scope: dict[int, tuple[str, int]] = field(default_factory=dict)  # transition line -> (C, r)
     pseudo: dict[str, str] = field(default_factory=dict)              # state -> choice | fork | join
+    mentioned: dict[str, int] = field(default_factory=dict)            # state -> line first named
 
     def is_flat(self) -> bool:
         """A choice is an ordinary (transient) state, so it alone keeps a diagram flat."""

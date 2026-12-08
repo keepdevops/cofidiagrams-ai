@@ -16,6 +16,15 @@ export default function CodeDock({ dock }) {
         <span>{line.text}</span>
         {dock.verdict?.fixed && <button type="button" onClick={dock.fix}>Fix</button>}
       </div>
+      {!dock.verdict?.fixed && dock.verdict?.problems.length > 1 && (
+        <ul className="dock-warnings dock-problems">{dock.verdict.problems.map((p) => <li key={p.message}>▲ {p.message}</li>)}</ul>
+      )}
+      {dock.verdict?.changes.length > 0 && (
+        <div className="dock-changes">
+          Fix will:
+          <ul>{dock.verdict.changes.map((c) => <li key={c}>→ {c}</li>)}</ul>
+        </div>
+      )}
       {dock.verdict?.warnings.length > 0 && (
         <ul className="dock-warnings">{dock.verdict.warnings.map((w) => <li key={w}>▲ {w}</li>)}</ul>
       )}

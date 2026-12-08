@@ -33,6 +33,7 @@ _GOAL_RE = re.compile(r"^'\s*lean-goal\s*:\s*(.+?)\s*$", re.IGNORECASE)
 _PROPERTY_RE = re.compile(r"^'\s*property\s*:\s*(.*?)\s*$", re.IGNORECASE)
 _HYPHEN_NAME_RE = re.compile(r"[\w.]+(?:-[\w.]+)+")
 _PSEUDO = ("choice", "fork", "join")
+START_LABEL = "a label on a [*] start arrow isn't supported in code generation"
 _IGNORED_PREFIXES = ("skinparam ", "hide ", "show ", "scale ", "caption ", "header ",
                      "footer ", "left to right direction", "top to bottom direction",
                      "!theme", "!pragma", "@start", "@end")
@@ -49,7 +50,7 @@ class _Parser:
         self.m = StateMachine()
         self.h = Hierarchy()
         self.scope: list[list] = []  # open composites, innermost last: [name, region, line]
-        self.first_line: dict[str, int] = {}
+        self.first_line = self.h.mentioned
         self.warned: set[str] = set()
         self.skip_until: re.Pattern | None = None
         self.in_block_comment = False
@@ -197,7 +198,7 @@ class _Parser:
             if dst == FINAL:
                 raise UnsupportedDiagram(n, "[*] --> [*] has no state to start in")
             if (label or "").strip():
-                self._block(n, "a label on a [*] start arrow isn't supported in code generation")
+                self._block(n, START_LABEL)
             if self.scope:
                 key = (self.scope[-1][0], self.scope[-1][1])
                 if key in self.h.initials:

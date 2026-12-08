@@ -22,9 +22,22 @@ const ACTIONS = [
   ['State → Lean 4', 'Turn a state diagram into Lean 4 with theorems (reachable, no dead ends, recovers to the \' lean-goal: state). Add your own with comments like \' property: from Broadcasting never Off (also: never S, from A can reach S, can always reach S, A on E goes to S, A ignores E). Properties that fail show a counterexample and suggested fixes: Apply edits the source and re-checks. Save .lean, or Check with Lean for ✅/❌ per theorem (needs the lean service).'],
   ['View ↗', 'Open the rendered SVG in a new browser tab (preview pane).'],
   ['Open web page…', 'File ▾: pick a folder to see its index.html with its CSS and images. Scripts do not run and nothing is fetched from outside.'],
+  ['Read back a picture', 'File ▸ Open (or Load in Fix / Convert) on an SVG or a saved .html page gets the diagram source back: PlantUML drawings and picture links exactly, Mermaid state and flowchart drawings rebuilt (check them).'],
   ['Save HTML', 'Also File ▸ Save As ▸ Web page. One .html file with the drawing (PlantUML, Mermaid or Lean) and its source. Open reads it back.'],
   ['Save As ▸ Website', 'A state diagram becomes a clickable site in a .zip: one page per state (the start is index.html), one link per arrow, no scripts.'],
   ['Navigation → diagram', 'On an opened web page: draw which page of the folder links to which, as a state diagram. Lean ✦ then checks every page is reachable, none is a dead end, and you can always get back to the start. Links made by scripts and the Back button are not counted.'],
+];
+
+// Must match diagram_agent/lean (emit_lean.py, properties.py, check.py) and
+// codegen/compute/lean_proof.py.
+const LEAN_CHECKS = [
+  ['Verifier', 'Lean 4’s kernel, using the tactic decide +kernel: it works out each statement by computing it. Core Lean only (no Mathlib), tested with Lean 4.36. Check with Lean runs it in the local lean service.'],
+  ['What Lean gets', 'Your state diagram as two types, State and Event, a start (init) and a step function. Composite states are flattened first: one Lean state for each combination that can be active.'],
+  ['Theorems', 'reachable_closed: nothing outside the listed reachable states can be reached. all_reachable: every state can be reached. no_dead_ends: every state has a way out, or ends at [*]. recovers: you can always get back to the \' lean-goal: state (only if you set one). Each \' property: comment you write adds its own.'],
+  ['Evidence', 'The app finds the paths and the set of reachable states; Lean does not search, it replays them and rejects any that are wrong. A theorem containing sorry counts as not proved.'],
+  ['Read warnings', 'Only properties that hold become theorems. One that fails is written as a comment with a counterexample, so every theorem passing does not mean every property holds. Determinism is not a theorem: it shows in the type of step.'],
+  ['Not checked', '[conditions] are not evaluated (an arrow with one counts as possible), / actions and timing are ignored, and nothing checks that the diagram matches your real system.'],
+  ['Get code', 'A separate proof: Lean applies the diagram’s rules itself and proves it gets each expected answer, the same cases the generated code is tested against.'],
 ];
 
 const SHORTCUTS = [
@@ -52,6 +65,18 @@ export default function HelpPanel() {
         <h3 className="help-h">Actions</h3>
         <dl className="help-list">
           {ACTIONS.map(([name, desc]) => (
+            <div className="help-item" key={name}>
+              <dt>{name}</dt>
+              <dd>{desc}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="help-section">
+        <h3 className="help-h">How Lean 4 checks a state diagram</h3>
+        <dl className="help-list">
+          {LEAN_CHECKS.map(([name, desc]) => (
             <div className="help-item" key={name}>
               <dt>{name}</dt>
               <dd>{desc}</dd>

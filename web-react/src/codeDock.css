@@ -6,6 +6,10 @@
 .dock-row[data-kind=error] > span { color: var(--color-error); }
 .dock-row[data-kind=info] > span { color: var(--color-muted); }
 .dock-warnings { margin: 0; padding: 0; list-style: none; color: var(--color-warn); }
+.dock-problems { max-height: 8em; overflow-y: scroll; }
+.dock-changes { max-height: 16em; overflow-y: auto; }
+.dock-changes { color: var(--color-muted); }
+.dock-changes ul { margin: 0; padding: 0; list-style: none; }
 .dock-code progress { width: 10em; accent-color: var(--color-accent); }
 .dock-seconds { color: var(--color-muted); }
 .dock-code-status[data-kind=ok] { color: var(--color-ok); }

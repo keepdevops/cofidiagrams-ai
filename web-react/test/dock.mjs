@@ -30,6 +30,11 @@ check('the check line', () => {
   assert.deepEqual(checkLine(null), { kind: 'info', text: 'Checking the diagram…' });
 });
 
+check('several problems: the line counts them', () => {
+  const problems = [{ line: 1, message: 'line 1: no' }, { line: 3, message: 'line 3: nor' }];
+  assert.deepEqual(checkLine({ ready: false, problem: problems[0], problems }), { kind: 'warn', text: '▲ Not ready  2 problems' });
+});
+
 check('lighting a state: both selectors, quotes escaped, nothing for none', () => {
   const css = highlightCss(['wifi "x"']);
   assert.ok(css.includes('[data-qualified-name="wifi \\"x\\""] > rect'), css);

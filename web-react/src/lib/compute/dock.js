@@ -13,7 +13,10 @@ export function dockBlock(text) {
 export function checkLine(verdict, failure) {
   if (failure) return { kind: 'warn', text: `▲ Can't check the diagram: ${failure}` };
   if (!verdict) return { kind: 'info', text: 'Checking the diagram…' };
-  if (!verdict.ready) return { kind: 'warn', text: `▲ Not ready  ${verdict.problem.message}` };
+  if (!verdict.ready) {
+    const count = verdict.problems?.length ?? 1;
+    return { kind: 'warn', text: `▲ Not ready  ${count > 1 ? `${count} problems` : verdict.problem.message}` };
+  }
   const waits = verdict.waits_in.length
     ? `the program waits only in: ${verdict.waits_in.join(', ')}`
     : 'the program never waits for an event';

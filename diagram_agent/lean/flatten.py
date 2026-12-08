@@ -21,7 +21,7 @@ from __future__ import annotations
 import logging
 from collections import deque
 from diagram_agent.lean.flatten_tree import _T, _Tree, _end_leaf
-from diagram_agent.lean.model import FINAL, Hierarchy, StateMachine, Transition, UnsupportedDiagram
+from diagram_agent.lean.model import FINAL, Hierarchy, MissingStart, StateMachine, Transition, UnsupportedDiagram
 
 logger = logging.getLogger(__name__)
 _TAU = "tau"
@@ -102,8 +102,8 @@ class _Flattener:
             start = self.h.initials.get((node, r))
             if start is None:
                 where = f" region {r + 1}" if nregions > 1 else ""
-                raise UnsupportedDiagram(self.h.composites[node], f"composite {node}{where} has no [*] start, "
-                                                                  f"but it is entered without a target inside it")
+                raise MissingStart(self.h.composites[node], f"composite {node}{where} has no [*] start, "
+                                                            f"but it is entered without a target inside it", node, r)
             leaves |= self.enter_start(start[0], (node, r), forced)
         return frozenset(leaves)
 

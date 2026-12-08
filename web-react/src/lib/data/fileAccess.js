@@ -4,6 +4,8 @@
 // by returning null, not throwing.
 
 import { serialize, parseOpened } from './fileFormats.js';
+import { sourceFromSvg, svgStatus } from './svgRead.js';
+import { diagramsFromHtml, unreadNote } from './htmlRead.js';
 
 export const supportsFS =
   typeof window !== 'undefined' && 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
@@ -52,19 +54,33 @@ async function readFileObject(file, handle) {
     if (e === 'svg') {
       const text = await file.text();
       try {
-        const source = parseOpened(name, text, null);
-        if (source) return { name, handle, source };
-      } catch (err) { /* no embedded source -> display the svg */ }
-      return { name, handle, image: { svg: ensureSvgSize(text) } };
+        const read = await sourceFromSvg(text);
+        return { name, handle, source: read.source, status: svgStatus(name, read) };
+      } catch (err) {
+        console.error('could not read the SVG back; showing it:', err);
+        return { name, handle, image: { svg: ensureSvgSize(text) }, why: err.message };
+      }
     }
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const source = e === 'png' ? parseOpened(name, null, bytes) : null;
       if (source) return { name, handle, source };
-    } catch (err) { /* no embedded source -> display the image */ }
+    } catch (err) {
+      console.error('no embedded source; showing the image:', err);
+    }
     return { name, handle, image: { url: URL.createObjectURL(file) } };
   }
-  return { name, handle, source: parseOpened(name, await file.text(), null) };
+  const text = await file.text();
+  if ((e === 'html' || e === 'htm') && !text.includes('plantuml-editor-source:')) {
+    const found = await diagramsFromHtml(text);
+    const { diagrams } = found;
+    const note = unreadNote(found);
+    if (!diagrams.length) throw new Error(`found no diagram to read in this page. ${note || 'Use Open web page… to view it'}`);
+    if (diagrams.length > 1) return { name, handle: null, choices: diagrams, note };
+    const message = `Opened ${name}: ${diagrams[0].how}. ${note}`;
+    return { name, handle: null, source: diagrams[0].source, status: { message, kind: found.unread.length ? 'warn' : 'ok' } };
+  }
+  return { name, handle, source: parseOpened(name, text, null) };
 }
 
 function pickViaInput() {

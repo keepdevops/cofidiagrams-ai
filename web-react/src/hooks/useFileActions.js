@@ -29,6 +29,7 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
   const [fileName, setFileName] = useState('untitled');
   const [fileHandle, setFileHandle] = useState(null);
   const [fileFormat, setFileFormat] = useState('source');
+  const [found, setFound] = useState(null); // diagrams of an opened page, awaiting a pick
   const [savedText, setSavedText] = useState(savedInitial);
   const [fileBusy, setFileBusy] = useState(false);
   const dirty = text !== savedText;
@@ -85,21 +86,24 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
     try {
       const opened = await openFile();
       if (!opened) return; // cancelled
+      // Several diagrams in a page: nothing changes until one is picked.
+      if (opened.choices) { setFound({ name: opened.name, diagrams: opened.choices, note: opened.note }); return; }
       setFileName(opened.name);
-      // A web page is an export: ⌘S must not write diagram text over it.
-      setFileHandle(/\.html?$/i.test(opened.name) ? null : opened.handle);
+      // Web pages and pictures are exports: ⌘S must not write diagram text over them.
+      setFileHandle(/\.(html?|svg|png)$/i.test(opened.name) ? null : opened.handle);
       if (opened.image) {
         // Image with no embedded source: display it, leave the editor empty.
         setText('');
         setSavedText('');
         showImage(opened.image);
-        setStatus(`Opened ${opened.name} (image — no editable source)`, 'ok');
+        setStatus(`Opened ${opened.name} (image — ${opened.why || 'no editable source'})`, opened.why ? 'warn' : 'ok');
         return;
       }
       showImage(null);
       setText(opened.source);
       setSavedText(opened.source);
-      setStatus(`Opened ${opened.name}`, 'ok');
+      const { message, kind } = opened.status || { message: `Opened ${opened.name}`, kind: 'ok' };
+      setStatus(message, kind);
     } catch (err) {
       console.error('open failed:', err);
       setStatus(`Open failed: ${err.message}`, 'error');
@@ -107,6 +111,17 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
       setFileBusy(false);
     }
   }, [dirty, setStatus]);
+
+  const onPickDiagram = useCallback((diagram) => {
+    setFound(null);
+    setFileName(found.name);
+    setFileHandle(null); // ⌘S must not write over the page
+    showImage(null);
+    setText(diagram.source);
+    setSavedText(diagram.source);
+    setStatus(`Opened a diagram from ${found.name}: ${diagram.how}`, 'ok');
+  }, [found, setText, showImage, setStatus]);
+  const onCancelPick = useCallback(() => setFound(null), []);
 
   // Show a folder's index.html in the preview. No file handle is kept, so Save
   // can never write over the page.
@@ -219,6 +234,7 @@ export default function useFileActions({ text, setText, savedInitial, serverBase
   }, [onFileSave, onFileSaveAs, onFileOpen, onFilePrint, fileFormat]);
 
   return {
+    found, onPickDiagram, onCancelPick,
     fileName, fileFormat, setFileFormat, fileBusy, dirty,
     resetDoc, onFileOpen, onOpenPage, onDrawNavigation, onFileSave, onFileSaveAs, onFilePrint,
   };

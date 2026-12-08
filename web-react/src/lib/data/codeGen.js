@@ -33,7 +33,8 @@ const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string')
 export async function checkDiagram(code, signal) {
   const v = await checkState(code, signal);
   const valid = typeof v.ready === 'boolean' && strings(v.warnings) && strings(v.waits_in) && strings(v.events)
-    && (v.fixed === null || typeof v.fixed === 'string')
+    && (v.fixed === null || typeof v.fixed === 'string') && strings(v.changes)
+    && Array.isArray(v.problems) && v.problems.every((p) => typeof p?.message === 'string')
     && (v.ready ? v.problem === null : typeof v.problem?.message === 'string');
   if (!valid) throw new Error('The bridge sent an unexpected reply: is it up to date?');
   return v;

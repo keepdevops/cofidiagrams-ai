@@ -36,7 +36,8 @@ class VerdictTest(unittest.TestCase):
             with self.subTest(text[:60]):
                 got = check_diagram(text)
                 self.assertEqual(got["ready"], _generator_accepts(text), got)
-                self.assertEqual(set(got), {"ready", "problem", "warnings", "waits_in", "events", "fixed"})
+                self.assertEqual(set(got), {"ready", "problem", "problems", "warnings", "waits_in",
+                                            "events", "fixed", "changes"})
                 self.assertEqual(got["problem"] is None, got["ready"])
 
     def test_booting_diagram(self) -> None:

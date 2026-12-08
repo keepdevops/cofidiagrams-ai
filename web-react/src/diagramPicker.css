@@ -1,0 +1,15 @@
+.diagram-picker {
+  width: min(40em, 90vw); max-height: 85vh; padding: var(--space-3);
+  background: var(--color-bg); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+}
+.diagram-picker ol { margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.diagram-picker button {
+  background: var(--color-bg); color: var(--color-text); cursor: pointer;
+  border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-2) var(--space-3);
+}
+.diagram-picker button:hover, .diagram-picker button:focus-visible { border-color: var(--color-accent); }
+.diagram-picker li button { width: 100%; margin-top: var(--space-2); text-align: left; }
+.diagram-picker span { display: block; color: var(--color-muted); }
+.diagram-picker code { display: block; max-height: 6em; overflow: hidden; white-space: pre; }
+.picker-note { color: var(--color-warn); }

@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 
 _GUARD_RE = re.compile(r"\[([^\]]*)\]")
+_PATH_RE = re.compile(r"^[\w.-]+(/[\w.-]+)+$")
+_LOOSE_GUARD_RE = re.compile(r"(^|\s|\\n)\[")
 _ACTIVITY_RE = re.compile(r"^\s*(entry|exit|do)\s*/", re.IGNORECASE)
 
 
@@ -41,6 +43,15 @@ def label_problem(label: str | None) -> str | None:
     if split_label(label)[0] == "tau":
         return "an event can't be named 'tau': that name means 'no event'"
     return None
+
+
+def slash_warning(label_event: str, action: str | None) -> str | None:
+    """A '/' that probably wasn't meant to start an action: what follows it is a
+    bare path, or holds a free-standing [condition] (not an index like a[0])."""
+    if not action or not (_PATH_RE.match(action) or _LOOSE_GUARD_RE.search(action)):
+        return None
+    return (f"the '/' splits this label: event '{label_event}', action '{action}'. "
+            f"If it is all one event, remove the '/'")
 
 
 def activity_problem(description: str) -> str | None:

@@ -7,8 +7,8 @@ import logging
 from diagram_agent.codegen.compute.cases import walk_step
 from diagram_agent.codegen.compute.model import Move, Reading, Tables
 from diagram_agent.codegen.compute.reading import read
+from diagram_agent.codegen.compute.repairs import scan, suggest
 from diagram_agent.codegen.compute.rules import build_tables
-from diagram_agent.lean.fixes import name_unlabeled
 from diagram_agent.lean.model import UnsupportedDiagram
 
 logger = logging.getLogger(__name__)
@@ -42,23 +42,18 @@ def check_diagram(source: str) -> dict:
         tables = build_tables(r)
     except UnsupportedDiagram as exc:
         logger.info("not ready for code: %s", exc)
-        return {"ready": False, "problem": {"line": exc.line, "message": str(exc)},
-                "warnings": [], "waits_in": [], "events": [], "fixed": _fixed(source)}
-    return {"ready": True, "problem": None, "warnings": list(r.warnings),
-            "waits_in": _waits_in(r, tables), "events": list(r.events), "fixed": None}
+        return _not_ready(source, exc)
+    return {"ready": True, "problem": None, "problems": [], "warnings": list(r.warnings),
+            "waits_in": _waits_in(r, tables), "events": list(r.events), "fixed": None, "changes": []}
 
 
-def _fixed(source: str) -> str | None:
-    """The diagram with its ambiguous arrows named, only if that makes it ready."""
-    text, named = name_unlabeled(source)
-    if not named:
-        return None
-    try:
-        build_tables(read(text))
-    except UnsupportedDiagram as exc:
-        logger.info("naming arrows is not enough: %s", exc)
-        return None
-    return text
+def _not_ready(source: str, first: UnsupportedDiagram) -> dict:
+    found = scan(source)
+    problems = [{"line": line, "message": message} for line, message in found.problems]
+    problems = problems or [{"line": first.line, "message": str(first)}]
+    fixed, changes = suggest(source, found)
+    return {"ready": False, "problem": problems[0], "problems": problems, "warnings": list(found.warnings),
+            "waits_in": [], "events": [], "fixed": fixed, "changes": changes}
 
 
 def _index(names: tuple[str, ...], name: str, what: str) -> int:

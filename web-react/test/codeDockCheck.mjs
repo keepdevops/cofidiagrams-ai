@@ -14,6 +14,20 @@ export default async function readyAndFix() {
   pass((await stored()).includes('MainLoop --> Idle : toIdle'), 'Fix names the arrows in the editor');
   pass(await dock.getByRole('button', { name: 'Fix', exact: true }).count() === 0, 'no Fix button once ready');
 
+  await seed('@startuml\n[*] --> P : go\nstate P {\n  A --> B : a\n}\n@enduml');
+  await says('2 problems');
+  const listed = await dock.innerText();
+  pass(!/composite P/.test(listed), 'with a Fix, only what it will do is listed', listed);
+  pass(/Fix will/.test(listed) && /\[\*\] --> A/.test(listed), 'says what Fix will do before you click', listed);
+  await dock.getByRole('button', { name: 'Fix', exact: true }).click();
+  await says('Ready');
+  pass((await stored()).includes('[*] --> A'), 'Fix adds the inner start');
+
+  await seed('@startuml\n[*] --> A : x\nA --> B : go\nA --> C : go\n@enduml');
+  await says('2 problems');
+  const both = await dock.innerText();
+  pass(/line 2: a label/.test(both) && /line 4: two arrows/.test(both), 'with no Fix, every problem is listed', both);
+
   // A verdict for an older text is never shown.
   let first = true;
   await page.route('**/api/code/check', async (route) => {

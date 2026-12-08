@@ -12,6 +12,7 @@ from collections import deque
 from diagram_agent.codegen.compute.model import END, Arrow, Candidate, Reading
 from diagram_agent.codegen.compute.rules import beats
 from diagram_agent.lean.flatten import _Flattener
+from diagram_agent.lean.labels import slash_warning
 from diagram_agent.lean.mermaid_state import mermaid_kind, mermaid_state_to_plantuml
 from diagram_agent.lean.model import Hierarchy, StateMachine, UnsupportedDiagram
 from diagram_agent.lean.parse_state import parse_hierarchy, parse_state_diagram
@@ -22,7 +23,7 @@ MAX_STATES = 256
 MAX_CONDITIONS = 10
 
 
-def _plantuml(text: str) -> str:
+def to_plantuml(text: str) -> str:
     for n, raw in enumerate(text.split("\n"), start=1):
         if any(c != "\t" and unicodedata.category(c) in ("Cc", "Cs") for c in raw.removesuffix("\r")):
             raise UnsupportedDiagram(n, "control character in the diagram")
@@ -35,6 +36,10 @@ def _plantuml(text: str) -> str:
 def _refuse_unfaithful(m: StateMachine, h: Hierarchy) -> None:
     if m.blockers:
         raise UnsupportedDiagram(*m.blockers[0])
+    refuse_arrows(m, h)
+
+
+def refuse_arrows(m: StateMachine, h: Hierarchy) -> None:
     for t in m.transitions:
         source, target = h.pseudo.get(t.src), h.pseudo.get(t.dst)
         if t.action and {source, target} & {"fork", "join"}:
@@ -148,10 +153,20 @@ def read(text: str) -> Reading:
     """Raises UnsupportedDiagram."""
     if not isinstance(text, str) or not text.strip():
         raise UnsupportedDiagram(0, "empty diagram")
-    puml = _plantuml(text)
+    puml = to_plantuml(text)
     m, h = parse_hierarchy(puml)
     _refuse_unfaithful(m, h)
     flat_warnings = parse_state_diagram(puml).warnings  # also raises the reader's own refusals
+    return assemble(m, h, flat_warnings)
+
+
+def slash_warnings(m: StateMachine) -> tuple[str, ...]:
+    found = ((t.line, slash_warning(t.event, t.action)) for t in m.transitions)
+    return tuple(f"line {line}: {w}" for line, w in found if w)
+
+
+def assemble(m: StateMachine, h: Hierarchy, flat_warnings: list[str]) -> Reading:
+    """The parsed machine -> Reading. Raises UnsupportedDiagram."""
     f = _Flattener(m, h, MAX_STATES)
     _lost_events(f)
     names, initial, picks, choices, active = _walk(m, h, f)
@@ -180,7 +195,7 @@ def read(text: str) -> Reading:
     _check_choices(arrows, moves, auto)
     _check_rings(arrows, auto)
     taken = {i for cands in [*moves.values(), *auto.values()] for c in cands for i in c.fired}
-    warnings = tuple(w for w in flat_warnings if "using 'tau'" not in w)
+    warnings = tuple(w for w in flat_warnings if "using 'tau'" not in w) + slash_warnings(m)
     warnings += tuple(f"line {a.line}: this arrow can never be taken, so the code never takes it"
                       for i, a in enumerate(arrows) if i not in taken)
     return Reading(tuple(names), events, conditions, actions, initial, m.title, arrows,

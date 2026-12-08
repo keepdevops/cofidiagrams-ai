@@ -8,6 +8,8 @@ import EditorView from './components/EditorView.jsx';
 import { getOrientation, setOrientation } from './lib/compute/orientation.js';
 import { looksLikeProse, docToDescription } from './lib/compute/mdBlocks.js';
 import useFileActions from './hooks/useFileActions.js';
+import DiagramPicker from './components/DiagramPicker.jsx';
+import './diagramPicker.css';
 import useCodeDock from './hooks/useCodeDock.js';
 
 // React Flow + dagre are heavy; load the Graph editor only when its tab is opened.
@@ -112,6 +114,7 @@ export default function App() {
   const serverBase = (server.replace(/\/+$/, '')) || DEFAULT_SERVER;
 
   const {
+    found, onPickDiagram, onCancelPick,
     fileName, fileFormat, setFileFormat, fileBusy, dirty, resetDoc, onFileOpen, onOpenPage, onDrawNavigation, onFileSave, onFileSaveAs,
     onFilePrint,
   } = useFileActions({ text, setText, savedInitial: localStorage.getItem(KEYS.text) || DEFAULT_DIAGRAM,
@@ -180,6 +183,8 @@ export default function App() {
           onClose: resetDoc,
         }}
       />
+
+      <DiagramPicker found={found} onPick={onPickDiagram} onCancel={onCancelPick} />
 
       {/* Fix / Convert stays mounted (hidden when not shown), so its source, Lean
           output, check and fix results survive a trip to another tab. */}

@@ -9,8 +9,8 @@ export default function ConvertBar({
 }) {
   return (
   <div className="convert-bar">
-    <button type="button" title="Load a Markdown or diagram file" onClick={() => fileRef.current?.click()}>Load</button>
-    <input ref={fileRef} type="file" accept=".md,.markdown,.txt,.puml,.mmd" hidden onChange={onLoadFile} />
+    <button type="button" title="Load a Markdown or diagram file; an SVG or web page is read back into source" onClick={() => fileRef.current?.click()}>Load</button>
+    <input ref={fileRef} type="file" accept=".md,.markdown,.txt,.puml,.mmd,.svg,.html,.htm" hidden onChange={onLoadFile} />
     <button type="button" title="Save the source" onClick={onSave} disabled={!src}>Save</button>
     <span className="convert-sep" />
 
