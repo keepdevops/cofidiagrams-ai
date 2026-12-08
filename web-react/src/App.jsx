@@ -211,7 +211,7 @@ export default function App() {
         <div style={{ display: view === 'code' ? 'contents' : 'none' }}>
           <Suspense fallback={<div className="preview-empty">Loading code view…</div>}>
             <CodeView
-              diagram={text} request={toCode.request} onRequestTaken={toCode.taken}
+              diagram={text} visible={view === 'code'} request={toCode.request} onRequestTaken={toCode.taken}
               onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded generated diagram', 'ok'); }}
               onOpenInGraph={(t) => { onEditText(t); setPendingGraphImport(true); setView('graph'); }}
             />

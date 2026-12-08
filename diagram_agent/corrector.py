@@ -27,6 +27,7 @@ from diagram_agent.engine.compute.errors import EngineError
 from diagram_agent.engine.compute.settings import DEFAULT_MODEL
 from diagram_agent.engine.data import history
 from diagram_agent.lean.fix_loop import extract_lean, fix_lean
+from diagram_agent.lean.fixes import name_unlabeled
 from diagram_agent.plantuml import ValidationResult
 from diagram_agent.renderers.base import get_validator
 from matrix_client import MatrixSafeClient, MatrixSafeError
@@ -128,6 +129,11 @@ class Corrector:
         normalized = normalize_plantuml(text)
         result = self._validate(normalized)
         if result.ok:
+            labelled, named = name_unlabeled(normalized)
+            if named and (checked := self._validate(labelled)).ok:
+                return Transcript(True, labelled, [Attempt(0, labelled, checked)],
+                                  f"Named arrows that had no event ({', '.join(named)}). "
+                                  "Rename them to what really happens.")
             note = ("Already valid; no fix needed." if normalized == text
                     else "Repaired by normalization; no model needed.")
             return Transcript(True, normalized, [Attempt(0, normalized, result)], note)

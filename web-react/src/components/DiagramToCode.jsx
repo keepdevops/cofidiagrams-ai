@@ -11,7 +11,7 @@ import { codeStatus } from '../lib/compute/codeStatus.js';
 import { codeFromDiagram } from '../lib/data/codeGen.js';
 import { saveTextAs } from '../lib/data/fileAccess.js';
 
-export default function DiagramToCode({ switcher, diagram, request, onRequestTaken }) {
+export default function DiagramToCode({ switcher, diagram, visible, request, onRequestTaken }) {
   const [source, setSource] = useState(diagram || '');
   const [language, setLanguage] = useState('python');
   const [result, setResult] = useState(null); // { reply, source } of the last run
@@ -20,13 +20,7 @@ export default function DiagramToCode({ switcher, diagram, request, onRequestTak
   const [note, setNote] = useState({ text: 'Put a state diagram on the left, pick a language, Generate', kind: 'info' });
   const [seconds, setSeconds] = useState(0);
   const abortRef = useRef(null);
-
-  // "→ Code" in the Editor hands its diagram over.
-  useEffect(() => {
-    if (!request) return;
-    setSource(request.text);
-    onRequestTaken?.();
-  }, [request, onRequestTaken]);
+  const takenRef = useRef(null); // the editor's diagram last generated from
 
   useEffect(() => {
     if (!busy) return undefined;
@@ -43,7 +37,8 @@ export default function DiagramToCode({ switcher, diagram, request, onRequestTak
   const shown = note || status;
   const say = (text, kind = 'info') => setNote({ text, kind });
 
-  const run = async () => {
+  const run = async (text = source, lang = language) => {
+    abortRef.current?.abort(); // a newer request replaces one still running
     const controller = new AbortController();
     abortRef.current = controller;
     setBusy(true);
@@ -51,18 +46,32 @@ export default function DiagramToCode({ switcher, diagram, request, onRequestTak
     setCode('');
     say('Writing, running and checking the code…');
     try {
-      const got = await codeFromDiagram(source, language, controller.signal);
-      setResult({ reply: got, source });
+      const got = await codeFromDiagram(text, lang, controller.signal);
+      if (abortRef.current !== controller) return;
+      setResult({ reply: got, source: text });
       setCode(got.code);
       setNote(null);
     } catch (err) {
+      if (abortRef.current !== controller) { console.warn('replaced code request ended:', err.message); return; }
       if (err.name === 'AbortError') { say('Cancelled', 'warn'); }
       else { console.error('diagram to code failed:', err); say(err.message, 'error'); }
     } finally {
-      setBusy(false);
-      abortRef.current = null;
+      if (abortRef.current === controller) { setBusy(false); abortRef.current = null; }
     }
   };
+
+  // Opening this view (or "→ Code") generates from the editor's diagram. Coming back
+  // with the same diagram keeps what is there; so does code edited by hand.
+  useEffect(() => {
+    if (!visible) return;
+    if (request) onRequestTaken?.();
+    else if (diagram === takenRef.current || (reply && code !== reply.code)) return;
+    takenRef.current = diagram;
+    setSource(diagram || '');
+    run(diagram || '', language);
+  }, [visible, request]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickLanguage = (value) => { setLanguage(value); run(source, value); };
 
   const copy = async () => {
     try {
@@ -94,13 +103,13 @@ export default function DiagramToCode({ switcher, diagram, request, onRequestTak
         {switcher}
         <label>
           Language
-          <select value={language} onChange={(e) => edit(setLanguage)(e.target.value)}>
+          <select value={language} onChange={(e) => pickLanguage(e.target.value)}>
             {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
         </label>
         <button type="button" onClick={() => edit(setSource)(diagram || '')}>Use editor's diagram</button>
         <span className="spacer" />
-        <button type="button" className="auto-btn" onClick={run} disabled={busy}>Generate</button>
+        <button type="button" className="auto-btn" onClick={() => run()} disabled={busy}>Generate</button>
         {busy && <button type="button" onClick={() => abortRef.current?.abort()}>Stop</button>}
         <button type="button" onClick={save} disabled={!status?.canSave}
           title={status && !status.canSave ? 'This code failed its check, so it cannot be saved' : 'Save the generated code to a file'}>
@@ -126,6 +135,9 @@ export default function DiagramToCode({ switcher, diagram, request, onRequestTak
               <span className="spacer" />
               <button type="button" className="link" disabled={!code} onClick={copy}>Copy</button>
             </div>
+            {!reply && note?.kind === 'error' && (
+              <div className="code-refused" role="alert">▲ No code was generated. {note.text}</div>
+            )}
             <div className="convert-edit"><CodeEditor value={code} onChange={edit(setCode)} lang={reply?.language || language} /></div>
           </div>
         </Split>

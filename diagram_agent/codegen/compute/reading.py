@@ -107,7 +107,7 @@ def _walk(m: StateMachine, h: Hierarchy, f: _Flattener):
 
 
 def _check_choices(arrows, moves, auto) -> None:
-    for cands in list(moves.values()) + list(auto.values()):
+    for unnamed, cands in [(False, c) for c in moves.values()] + [(True, c) for c in auto.values()]:
         line = max(arrows[i].line for c in cands for i in c.fired)
         if len({n for c in cands for n in c.needs}) > MAX_CONDITIONS:
             raise UnsupportedDiagram(line, f"more than {MAX_CONDITIONS} different conditions "
@@ -115,9 +115,13 @@ def _check_choices(arrows, moves, auto) -> None:
         plain = [c for c in cands if not c.needs]
         best = [c for c in plain if not any(beats(o, c, arrows) for o in plain)]
         if len({(c.dst, c.actions) for c in best}) > 1:
-            where = max(arrows[i].line for c in best for i in c.fired)
-            raise UnsupportedDiagram(where, "two arrows leave one state on the same event "
-                                            "with no condition to choose between them")
+            lines = sorted({arrows[i].line for c in best for i in c.fired})
+            if unnamed:
+                raise UnsupportedDiagram(lines[-1], "arrows with no event leave one state for different places "
+                                                    f"(lines {', '.join(map(str, lines))}): name the event "
+                                                    "on each, or give each a condition")
+            raise UnsupportedDiagram(lines[-1], "two arrows leave one state on the same event "
+                                                "with no condition to choose between them")
 
 
 def _check_rings(arrows, auto) -> None:

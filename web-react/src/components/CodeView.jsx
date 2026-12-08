@@ -32,7 +32,7 @@ class Cat(Animal):
 const DIRECTIONS = [['toDiagram', 'Code → diagram'], ['toCode', 'Diagram → code']];
 
 // Both sides stay mounted, so switching keeps what each one holds.
-export default function CodeView({ diagram, request, onRequestTaken, onOpenInEditor, onOpenInGraph }) {
+export default function CodeView({ diagram, visible, request, onRequestTaken, onOpenInEditor, onOpenInGraph }) {
   const [direction, setDirection] = useState('toDiagram');
   useEffect(() => { if (request) setDirection('toCode'); }, [request]);
   const switcher = (
@@ -48,7 +48,7 @@ export default function CodeView({ diagram, request, onRequestTaken, onOpenInEdi
         <CodeToDiagram switcher={switcher} onOpenInEditor={onOpenInEditor} onOpenInGraph={onOpenInGraph} />
       </div>
       <div className="code-side" hidden={direction !== 'toCode'}>
-        <DiagramToCode switcher={switcher} diagram={diagram} request={request} onRequestTaken={onRequestTaken} />
+        <DiagramToCode switcher={switcher} diagram={diagram} visible={visible && direction === 'toCode'} request={request} onRequestTaken={onRequestTaken} />
       </div>
     </>
   );

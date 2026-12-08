@@ -10,14 +10,17 @@ again after applying one and every property is checked again.
 """
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import asdict, dataclass
 
 from diagram_agent.lean.labels import split_label
-from diagram_agent.lean.model import FINAL, StateMachine, Transition
-from diagram_agent.lean.parse_state import _TRANSITION_RE
+from diagram_agent.lean.model import FINAL, StateMachine, Transition, UnsupportedDiagram
+from diagram_agent.lean.parse_state import _TRANSITION_RE, parse_hierarchy
 from diagram_agent.lean.properties import Property, paths_from, reachable, successors
 from diagram_agent.lean.user_props import UserProperty
+
+logger = logging.getLogger(__name__)
 
 EVENT_TOKEN = "⟨event⟩"
 _MAX_PER_WARNING = 4
@@ -81,6 +84,47 @@ def _with_event(line: str) -> str | None:
     return line[: len(line) - len(line.lstrip())] + named
 
 
+def _default_event(dst: str) -> str:
+    """'toIdle' for an arrow into Idle; 'stop' for one into [*]."""
+    words = [] if dst == FINAL else re.findall(r"[A-Za-z0-9_]+", dst)
+    return "to" + "".join(w[0].upper() + w[1:] for w in words) if words else "stop"
+
+
+def name_unlabeled(text: str) -> tuple[str, list[str]]:
+    """Name the arrows that nothing could choose between: no event, no condition,
+    leaving one state for different places. -> (text, ["line N: name", …]); any
+    other text, including other kinds of diagram, comes back unchanged."""
+    if "[*]" not in text:
+        return text, []
+    try:
+        m, h = parse_hierarchy(text)
+    except UnsupportedDiagram as exc:
+        logger.info("not naming arrows: %s", exc)
+        return text, []
+    groups: dict[str, list[Transition]] = {}
+    for t in m.transitions:
+        if t.auto and not t.guard and t.src not in h.pseudo:  # forks and choices have no events
+            groups.setdefault(t.src, []).append(t)
+    edit, named = _Edit(text), []
+    for src, ts in groups.items():
+        if len({t.dst for t in ts}) < 2:
+            continue
+        taken = {t.event for t in m.transitions if t.src == src}
+        for t in ts:
+            line = _with_event(edit.lines[t.line - 1])
+            if line is None:
+                continue
+            base = name = _default_event(t.dst)
+            n = 1
+            while name in taken:
+                n += 1
+                name = f"{base}{n}"
+            taken.add(name)
+            edit.lines[t.line - 1] = line.replace(EVENT_TOKEN, name)
+            named.append((t.line, name))
+    return "\n".join(edit.lines), [f"line {n}: {name}" for n, name in sorted(named)]
+
+
 def _transition_path(m: StateMachine, start: str, goal: str) -> list[Transition]:
     """Shortest list of transitions from `start` to `goal` (BFS, like paths_from)."""
     via: dict[str, list[Transition]] = {start: []}
@@ -131,9 +175,7 @@ class _Builder:
         named = _with_event(line)
         if named is None:
             return False
-        dst = "" if t.dst == FINAL else self._name(t.dst) or t.dst
-        words = re.findall(r"[A-Za-z0-9_]+", dst)
-        default = "to" + "".join(w[0].upper() + w[1:] for w in words) if words else "stop"
+        default = _default_event(self._name(t.dst) or t.dst)
         title = f"Name the event on line {t.line}: {named.partition(EVENT_TOKEN)[0].strip(' :')}"
         self._push(warning, Fix(warning, title, self.edit.replace(t.line, named), True, default))
         return True

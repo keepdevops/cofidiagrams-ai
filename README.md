@@ -59,7 +59,7 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   state (the start is `index.html`), one link per arrow, no scripts. No model involved;
   the diagram is read by the Lean export's parser (`diagram_agent/website.py`).
 - **Code from a state diagram** — **→ Code** in the Editor (or Code tab → Diagram → code),
-  then Generate and **Save code**: Python, C++, Rust, Go or
+  which writes the code at once, and **Save code** (**Fix ✦** names arrows that nothing could choose between): Python, C++, Rust, Go or
   Bash, written by fixed rules (no model). Each result is compiled, run against every
   state, event and yes/no mix, and Lean (`--profile lean`) confirms the expected answers.
   The status line says how far it got. In Docker only Python and Bash can be run.

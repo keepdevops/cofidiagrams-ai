@@ -26,6 +26,10 @@ class ReadTest(unittest.TestCase):
 
 
 class RefusalTest(unittest.TestCase):
+    def test_unnamed_arrows_lists_every_line_to_name(self) -> None:
+        text = "[*] --> Hub\nHub --> A\nA --> Hub\nHub --> B\nB --> Hub\nHub --> C"
+        self.refuse(text, 6, "no event leave one state for different places (lines 2, 4, 6)")
+
     def refuse(self, text: str, line: int, words: str) -> None:
         with self.assertRaises(UnsupportedDiagram) as caught:
             read(text)
