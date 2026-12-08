@@ -1,5 +1,6 @@
 """Suggested fixes for properties that don't hold. Worked out from the graph (no
-model), returned with the warnings, and only ever applied by the user.
+model), returned with the warnings, and only ever applied by the user. Arrows with
+no event that clash are offered a name, never removal.
 
 Each Fix carries the whole edited diagram. A fix that adds an arrow needs an event
 name only the user can choose (a watchdog? a timeout?): its diagram holds
@@ -12,7 +13,9 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 
+from diagram_agent.lean.labels import split_label
 from diagram_agent.lean.model import FINAL, StateMachine, Transition
+from diagram_agent.lean.parse_state import _TRANSITION_RE
 from diagram_agent.lean.properties import Property, paths_from, reachable, successors
 from diagram_agent.lean.user_props import UserProperty
 
@@ -66,6 +69,18 @@ class _Edit:
         return "\n".join(lines)
 
 
+def _with_event(line: str) -> str | None:
+    """`line` with EVENT_TOKEN as its event, if it is an arrow drawn without one."""
+    body = line.strip()
+    m = _TRANSITION_RE.match(body)
+    label = m.group(m.re.groups) if m else None
+    if not m or split_label(label)[0]:
+        return None
+    head = body[:m.start(m.re.groups)] if label is not None else f"{body} : "
+    named = f"{head.rstrip()} {EVENT_TOKEN} {label or ''}".rstrip()
+    return line[: len(line) - len(line.lstrip())] + named
+
+
 def _transition_path(m: StateMachine, start: str, goal: str) -> list[Transition]:
     """Shortest list of transitions from `start` to `goal` (BFS, like paths_from)."""
     via: dict[str, list[Transition]] = {start: []}
@@ -110,6 +125,29 @@ class _Builder:
         what = ", ".join(f"{show(t.src)} --> {show(t.dst)} : {t.event} (line {t.line})" for t in ts)
         self._push(warning, Fix(warning, f"Remove {what}", self.edit.remove([t.line for t in ts])))
 
+    def name_event(self, warning: str, t: Transition) -> bool:
+        """Offer to name the arrow on t's line; False if that arrow already has an event."""
+        line = self.edit.lines[t.line - 1]
+        named = _with_event(line)
+        if named is None:
+            return False
+        dst = "" if t.dst == FINAL else self._name(t.dst) or t.dst
+        words = re.findall(r"[A-Za-z0-9_]+", dst)
+        default = "to" + "".join(w[0].upper() + w[1:] for w in words) if words else "stop"
+        title = f"Name the event on line {t.line}: {named.partition(EVENT_TOKEN)[0].strip(' :')}"
+        self._push(warning, Fix(warning, title, self.edit.replace(t.line, named), True, default))
+        return True
+
+    def clash(self, warning: str, ts: list[Transition]) -> None:
+        """Arrows leaving one state on one event. Unnamed arrows all read as 'tau',
+        so the fix is to name them; only named duplicates are offered for removal."""
+        by_line = {t.line: t for t in ts}
+        named = [self.name_event(warning, t) for t in by_line.values()]
+        if not any(named):
+            for t in ts:
+                if t.dst != ts[0].dst:
+                    self.remove(warning, [t])
+
     def way_back(self, warning: str, lost: list[str], goal: str) -> None:
         for s in lost:
             self.arrow(warning, f"Add a way back: {{arrow}} : ⟨event⟩", s, goal, "recover")
@@ -119,11 +157,12 @@ def _builtin(b: _Builder, warning: str, p: Property) -> None:
     m = b.m
     succ = successors(m)
     if p.name == "deterministic":
-        seen: dict[tuple[str, str], str] = {}
+        groups: dict[tuple[str, str], list[Transition]] = {}
         for t in m.transitions:
-            first = seen.setdefault((t.src, t.event), t.dst)
-            if first != t.dst:
-                b.remove(warning, [t])
+            groups.setdefault((t.src, t.event), []).append(t)
+        for ts in groups.values():
+            if len({t.dst for t in ts}) > 1:
+                b.clash(warning, ts)
     elif p.name == "all_reachable":
         for s in m.states:
             if s not in reachable(succ, m.initial):

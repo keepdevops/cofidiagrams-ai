@@ -4,7 +4,7 @@
 // same code. Reuses agentClient.generate + the validate/guard loop.
 // The switch at the left of the bar turns the tab around: Diagram → code.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Split from './Split.jsx';
 import Editor from './Editor.jsx';
 import CodeEditor from './CodeEditor.jsx';
@@ -32,8 +32,9 @@ class Cat(Animal):
 const DIRECTIONS = [['toDiagram', 'Code → diagram'], ['toCode', 'Diagram → code']];
 
 // Both sides stay mounted, so switching keeps what each one holds.
-export default function CodeView({ diagram, onOpenInEditor, onOpenInGraph }) {
+export default function CodeView({ diagram, request, onRequestTaken, onOpenInEditor, onOpenInGraph }) {
   const [direction, setDirection] = useState('toDiagram');
+  useEffect(() => { if (request) setDirection('toCode'); }, [request]);
   const switcher = (
     <div className="seg">
       {DIRECTIONS.map(([id, label]) => (
@@ -47,7 +48,7 @@ export default function CodeView({ diagram, onOpenInEditor, onOpenInGraph }) {
         <CodeToDiagram switcher={switcher} onOpenInEditor={onOpenInEditor} onOpenInGraph={onOpenInGraph} />
       </div>
       <div className="code-side" hidden={direction !== 'toCode'}>
-        <DiagramToCode switcher={switcher} diagram={diagram} />
+        <DiagramToCode switcher={switcher} diagram={diagram} request={request} onRequestTaken={onRequestTaken} />
       </div>
     </>
   );

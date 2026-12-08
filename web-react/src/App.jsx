@@ -16,6 +16,7 @@ import { isLean } from './lib/compute/leanDiagram.js';
 import LeanPreview from './components/LeanPreview.jsx';
 import { detectFormat, looksLikeProse, docToDescription } from './lib/compute/mdBlocks.js';
 import useFileActions from './hooks/useFileActions.js';
+import useCodeRequest from './hooks/useCodeRequest.js';
 
 // mermaid is ~1.7 MB; load it only when a Mermaid diagram is actually previewed.
 const MermaidView = lazy(() => import('./components/MermaidView.jsx'));
@@ -51,6 +52,8 @@ export default function App() {
   const [view, setView] = useState('editor'); // 'editor' | 'convert' | 'graph' | 'designer' | 'code' | 'matrix'
   const [matrixOpened, setMatrixOpened] = useState(false);
   useEffect(() => { if (view === 'matrix') setMatrixOpened(true); }, [view]);
+  const [codeOpened, setCodeOpened] = useState(false);
+  useEffect(() => { if (view === 'code') setCodeOpened(true); }, [view]);
   const [pendingGraphImport, setPendingGraphImport] = useState(false);
 
   // File document state.
@@ -133,6 +136,8 @@ export default function App() {
     setView('convert');
   }, [text, setStatus]);
 
+  const toCode = useCodeRequest({ text, setStatus, setView });
+
   const onFix = useCallback(() => {
     if (!text.trim()) { setStatus('Nothing to fix', 'warn'); return; }
     setLogOpen(true);
@@ -201,6 +206,18 @@ export default function App() {
           </Suspense>
         </div>
       )}
+      {/* Code stays mounted once visited, so generated code isn't lost by switching tabs. */}
+      {codeOpened && (
+        <div style={{ display: view === 'code' ? 'contents' : 'none' }}>
+          <Suspense fallback={<div className="preview-empty">Loading code view…</div>}>
+            <CodeView
+              diagram={text} request={toCode.request} onRequestTaken={toCode.taken}
+              onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded generated diagram', 'ok'); }}
+              onOpenInGraph={(t) => { onEditText(t); setPendingGraphImport(true); setView('graph'); }}
+            />
+          </Suspense>
+        </div>
+      )}
       {view === 'graph' ? (
         <Suspense fallback={<div className="preview-empty" style={{ padding: 24 }}>Loading graph editor…</div>}>
           <GraphView
@@ -219,15 +236,7 @@ export default function App() {
             setStatus={setStatus}
           />
         </Suspense>
-      ) : view === 'code' ? (
-        <Suspense fallback={<div className="preview-empty" style={{ padding: 24 }}>Loading code view…</div>}>
-          <CodeView
-            diagram={text}
-            onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded generated diagram', 'ok'); }}
-            onOpenInGraph={(t) => { onEditText(t); setPendingGraphImport(true); setView('graph'); }}
-          />
-        </Suspense>
-      ) : view === 'convert' || view === 'matrix' ? null : (
+      ) : view === 'convert' || view === 'matrix' || view === 'code' ? null : (
         <>
           <EditorBar
             onExample={onExample}
@@ -235,6 +244,7 @@ export default function App() {
             onFix={onFix}
             onGenerate={onGenerate}
             onLean={onLean}
+            onToCode={toCode.onToCode}
             onSaveHtml={() => onFileSaveAs('html')}
             saving={fileBusy}
             running={agent.running}

@@ -2,7 +2,7 @@
 // bridge writes it by fixed rules (no model), runs it against every case and asks
 // Lean to confirm the expected answers. The status line says how far that got.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Split from './Split.jsx';
 import Editor from './Editor.jsx';
 import CodeEditor from './CodeEditor.jsx';
@@ -11,14 +11,29 @@ import { codeStatus } from '../lib/compute/codeStatus.js';
 import { codeFromDiagram } from '../lib/data/codeGen.js';
 import { saveTextAs } from '../lib/data/fileAccess.js';
 
-export default function DiagramToCode({ switcher, diagram }) {
+export default function DiagramToCode({ switcher, diagram, request, onRequestTaken }) {
   const [source, setSource] = useState(diagram || '');
   const [language, setLanguage] = useState('python');
   const [result, setResult] = useState(null); // { reply, source } of the last run
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState({ text: 'Put a state diagram on the left, pick a language, Generate', kind: 'info' });
+  const [seconds, setSeconds] = useState(0);
   const abortRef = useRef(null);
+
+  // "→ Code" in the Editor hands its diagram over.
+  useEffect(() => {
+    if (!request) return;
+    setSource(request.text);
+    onRequestTaken?.();
+  }, [request, onRequestTaken]);
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   const reply = result?.reply;
   const status = reply && codeStatus(reply, {
@@ -87,7 +102,17 @@ export default function DiagramToCode({ switcher, diagram }) {
         <span className="spacer" />
         <button type="button" className="auto-btn" onClick={run} disabled={busy}>Generate</button>
         {busy && <button type="button" onClick={() => abortRef.current?.abort()}>Stop</button>}
+        <button type="button" onClick={save} disabled={!status?.canSave}
+          title={status && !status.canSave ? 'This code failed its check, so it cannot be saved' : 'Save the generated code to a file'}>
+          Save code
+        </button>
       </div>
+      {busy && (
+        <div className="code-progress">
+          <progress aria-label="Generating code" />
+          <span>Generating… {seconds} s</span>
+        </div>
+      )}
 
       <div className="convert-cols">
         <Split storageKey="plantuml-editor.tocode-split">
@@ -100,7 +125,6 @@ export default function DiagramToCode({ switcher, diagram }) {
               Code
               <span className="spacer" />
               <button type="button" className="link" disabled={!code} onClick={copy}>Copy</button>
-              <button type="button" className="link" disabled={!status?.canSave} onClick={save}>Save</button>
             </div>
             <div className="convert-edit"><CodeEditor value={code} onChange={edit(setCode)} lang={reply?.language || language} /></div>
           </div>
