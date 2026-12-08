@@ -24,10 +24,11 @@ export default function useLeanExport({ setOut, setBusy, say }) {
   const [warnings, setWarnings] = useState([]);   // properties that don't hold (from Python)
   const [fixes, setFixes] = useState([]);         // suggested fixes for those warnings
   const [check, setCheck] = useState(null);       // last checker reply + the text it checked
+  const [fixAll, setFixAll] = useState(null);     // the diagram with every unnamed arrow named
 
-  const reset = () => { setLeanName(null); setWarnings([]); setFixes([]); setCheck(null); };
+  const reset = () => { setLeanName(null); setWarnings([]); setFixes([]); setCheck(null); setFixAll(null); };
   // A .lean file opened from disk: Lean output with no diagram behind it.
-  const load = (name) => { setLeanName(name.replace(/\.lean$/i, '') || 'untitled'); setWarnings([]); setFixes([]); setCheck(null); };
+  const load = (name) => { setLeanName(name.replace(/\.lean$/i, '') || 'untitled'); setWarnings([]); setFixes([]); setCheck(null); setFixAll(null); };
 
   // `label` prefixes the status (e.g. which fix was just applied).
   const run = async (block, srcFmt, label = '') => {
@@ -43,6 +44,7 @@ export default function useLeanExport({ setOut, setBusy, say }) {
       setLeanName(leanFileName(block.code));
       setWarnings(t.warnings || []);
       setFixes(validFixes(t.fixes));
+      setFixAll(typeof t.fix_all === 'string' && t.fix_all ? t.fix_all : null);
       setCheck(null);
       say(label ? `${label} ${t.note}` : t.note, (t.warnings || []).length ? 'warn' : 'ok');
     } catch (err) {
@@ -84,5 +86,5 @@ export default function useLeanExport({ setOut, setBusy, say }) {
     }
   };
 
-  return { leanName, warnings, fixes, check, isLean: leanName !== null, reset, load, run, save, checkNow };
+  return { leanName, warnings, fixes, fixAll, check, isLean: leanName !== null, reset, load, run, save, checkNow };
 }

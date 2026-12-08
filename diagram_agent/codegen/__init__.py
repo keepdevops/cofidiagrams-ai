@@ -10,6 +10,7 @@ from diagram_agent.codegen.compute import emit_bash, emit_cpp, emit_go, emit_pyt
 from diagram_agent.codegen.compute.cases import build_cases
 from diagram_agent.codegen.compute.reading import read
 from diagram_agent.codegen.compute.rules import build_tables
+from diagram_agent.codegen.compute.verdict import check_diagram, step_diagram
 from diagram_agent.codegen.data import run
 from diagram_agent.codegen.data.confirm import confirm
 

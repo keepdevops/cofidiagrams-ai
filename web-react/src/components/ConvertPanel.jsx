@@ -30,27 +30,10 @@ import useStateDraft from '../hooks/useStateDraft.js';
 import { findPrompts } from '../lib/compute/docPrompts.js';
 import { runDocGeneration } from '../lib/compute/docGenerate.js';
 import { autoConvertDoc } from '../lib/compute/docAuto.js';
-
-const SAMPLE = `# Design Notes
-
-Generate-from-text prompts (run "Generate from text" mode):
-
-\`\`\`diagram:sequence
-User logs in, the app validates against the database, then returns a session token.
-\`\`\`
-
-<!-- diagram(component): a frontend editor and preview talking to a PlantUML server -->
-
-An existing diagram to convert (Format / Type modes):
-
-\`\`\`mermaid
-sequenceDiagram
-  participant U as User
-  participant A as App
-  U->>A: login(creds)
-  A-->>U: token
-\`\`\`
-`;
+import { SAMPLE } from '../lib/compute/convertSample.js';
+import useConvertFiles from '../hooks/useConvertFiles.js';
+import ConvertWarnings from './ConvertWarnings.jsx';
+import ConvertFoot from './ConvertFoot.jsx';
 
 export default function ConvertPanel({ onOpenInEditor, server, leanRequest = null, onLeanTaken = () => {} }) {
   const [src, setSrc] = useState(SAMPLE);
@@ -64,7 +47,6 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
   const [status, setStatus] = useState({ text: 'Load a .md file or paste a diagram', kind: 'info' });
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState([]); // [{ n, total, description, ok }]
-  const fileRef = useRef(null);
   const abortRef = useRef(null);
 
   const blocks = useMemo(() => extractBlocks(src), [src]);
@@ -74,38 +56,13 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
 
   const say = (text, kind = 'info') => setStatus({ text, kind });
 
-  const onLoadFile = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      setSrc(await file.text());
-      setBlockIdx(0);
-      say(`Loaded ${file.name}`, 'ok');
-    } catch (err) {
-      console.error('file read failed:', err);
-      say(`Could not read file: ${err.message}`, 'error');
-    } finally {
-      e.target.value = '';
-    }
-  };
-
   // Lean mode state/actions; any non-Lean result clears them (and Save / Check).
   const lean = useLeanExport({ setOut, setBusy, say });
   const draft = useStateDraft({ setOut, setBusy, say });
   const fix = useLeanFix({ setOut, setBusy, say, checkNow: lean.checkNow });
   const leanLang = useMemo(() => lean4(), []);
   const showOut = (text) => { setOut(text); lean.reset(); draft.reset(); fix.reset(); };
-  const openLean = async (file) => {
-    try {
-      showOut(await file.text());
-      lean.load(file.name);
-      setMode('lean');
-      say(`Opened ${file.name}: edit it, Check with Lean, or Fix with AI ✦`, 'ok');
-    } catch (err) {
-      console.error('open .lean failed:', err);
-      say(`Could not open ${file.name}: ${err.message}`, 'error');
-    }
-  };
+  const files = useConvertFiles({ setSrc, setBlockIdx, setMode, showOut, lean, say });
 
   // Source-editing Lean flows (draft + export, fixes, hand-over from the Editor).
   const flow = useLeanFlow({ src, setSrc, block, blockIdx, setBlockIdx, setMode, lean, draft, say });
@@ -241,17 +198,12 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
   return (
     <div className="convert">
       <ConvertBar
-        fileRef={fileRef} onLoadFile={onLoadFile} runAuto={runAuto} busy={busy} genFmt={genFmt}
+        fileRef={files.fileRef} onLoadFile={files.onLoadFile} onSave={() => files.saveSource(src)} runAuto={runAuto} busy={busy} genFmt={genFmt}
         setGenFmt={setGenFmt} cancelGenerate={cancelGenerate} mode={mode} setMode={setMode}
         prompts={prompts} src={src} blocks={blocks} blockIdx={blockIdx} setBlockIdx={setBlockIdx}
         srcFmt={srcFmt} targetFmt={targetFmt} setTargetFmt={setTargetFmt} targetType={targetType}
         setTargetType={setTargetType} genType={genType} setGenType={setGenType}
         runGenerate={runGenerate} runConvert={runConvert} runAI={runAI} aiDisabled={aiDisabled} />
-
-      {draft.isState && <LeanResults warnings={draft.notes} />}
-      {lean.isLean && <LeanResults warnings={lean.warnings} fixes={lean.fixes} check={lean.check} text={out}
-        busy={busy} onApplyFix={applyFix} />}
-      {fix.log.length > 0 && <LeanResults warnings={fix.log} />}
 
       {mode === 'generate' && progress.length > 0 && (
         <div className="convert-progress">
@@ -278,13 +230,7 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
             <div className="convert-col-head">
               {lean.isLean ? 'Output (Lean 4)' : 'Output'}
               <span className="spacer" />
-              <button type="button" className="link" disabled={!out} onClick={() => navigator.clipboard?.writeText(out)}>Copy</button>
-              {lean.isLean ? <LeanOutputHead out={out} busy={busy} lean={lean} fix={fix} onOpenLean={openLean} /> : (
-                <>
-                  <LeanOutputHead busy={busy} onOpenLean={openLean} openOnly />
-                  <button type="button" className="link" disabled={!out} onClick={() => onOpenInEditor(out)}>Open in editor →</button>
-                </>
-              )}
+              <LeanOutputHead out={out} busy={busy} lean={lean} fix={fix} onOpenLean={files.openLean} openOnly={!lean.isLean} />
             </div>
             <div className="convert-edit">
               <Editor key={lean.isLean ? 'lean' : 'diagram'} value={out} onChange={setOut} language={lean.isLean ? leanLang : null} />
@@ -294,7 +240,14 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
         </Split>
       </div>
 
-      <footer className="statusbar" data-kind={status.kind}>{status.text}</footer>
+      {draft.isState && <LeanResults warnings={draft.notes} />}
+      {lean.isLean && <ConvertWarnings warnings={lean.warnings} fixes={lean.fixes} busy={busy}
+        onApplyFix={applyFix} onFixAll={lean.fixAll ? flow.applyFixAll : null} />}
+      {lean.isLean && <LeanResults warnings={[]} check={lean.check} text={out} />}
+      {fix.log.length > 0 && <LeanResults warnings={fix.log} />}
+
+      <ConvertFoot status={status} out={out} isLean={lean.isLean} onOpenInEditor={onOpenInEditor}
+        onSave={() => (lean.isLean ? lean.save(out) : files.saveOutput(out))} />
     </div>
   );
 }

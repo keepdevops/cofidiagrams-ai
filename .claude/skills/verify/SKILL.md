@@ -113,14 +113,20 @@ EOF
 
 The `lean preview failed` console trace for `bad.lean` is expected (not a state machine).
 
-## Diagram → code (Code tab)
+## Fix / Convert buttons
+
+`npm run test:convert-buttons` (app up) covers the toolbar, the warning bar (Show,
+Fix all, Ignore) and Export ▾, where Save .lean now lives.
+
+## Code bar (under the Editor)
 
 With the app and the Lean checker up, all five languages must end ✓ "Lean confirmed";
 with the checker unreachable (`LEAN_URL=http://127.0.0.1:1` at start, then `LEAN=off`)
-▲ "Lean did not confirm". Also checks Save, a refused diagram and the direction switch.
+▲ "Lean did not confirm". Also checks the ready check and Fix, Save, View, Stop and
+refusals. `npm run test:dock` covers the bar's pure parts.
 
 ```bash
-(cd web-react && SMOKE_URL=http://localhost:5181/ SHOTS=$T node test/diagramToCode.mjs)
+(cd web-react && SMOKE_URL=http://localhost:5181/ SHOTS=$T node test/codeDock.mjs)
 ```
 
 ## Docker images and the air-gapped stack

@@ -6,6 +6,7 @@
     result.properties  # [Property(name, holds, detail)]
     result.user_properties  # your `' property: …` lines, checked (user_props.py)
     result.fixes       # suggested fixes for the failing ones (fixes.py), never applied here
+    result.fix_all     # the PlantUML with every unnamed arrow given an event, or None
 
 Raises UnsupportedDiagram (a ValueError) for diagrams it can't represent.
 """
@@ -14,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from diagram_agent.lean.emit_lean import emit_lean
-from diagram_agent.lean.fixes import Fix, suggest_fixes
+from diagram_agent.lean.fixes import Fix, name_unlabeled, suggest_fixes
 from diagram_agent.lean.mermaid_state import fixed_mermaid, mermaid_kind, mermaid_state_to_plantuml
 from diagram_agent.lean.model import StateMachine, UnsupportedDiagram
 from diagram_agent.lean.parse_state import parse_state_diagram
@@ -30,6 +31,7 @@ class LeanResult:
     machine: StateMachine
     user_properties: list[UserProperty]
     fixes: list[Fix]
+    fix_all: str | None
 
 
 def state_to_lean(text: str) -> LeanResult:
@@ -38,7 +40,7 @@ def state_to_lean(text: str) -> LeanResult:
         puml = mermaid_state_to_plantuml(text)
         r = state_to_lean(puml)
         fixes = [replace(f, diagram=fixed_mermaid(text, puml, f.diagram)) for f in r.fixes]
-        return replace(r, fixes=fixes)
+        return replace(r, fixes=fixes, fix_all=None)  # naming works on PlantUML only
     if mermaid_kind(text) == "flowchart":
         raise UnsupportedDiagram(1, "this is a Mermaid flowchart: draft a state diagram from it first "
                                     "(Fix / Convert → Activity → State, or the Editor's Lean ✦)")
@@ -49,7 +51,9 @@ def state_to_lean(text: str) -> LeanResult:
     failing = [(f"{p.name}: {p.detail}", p) for p in props if not p.holds]
     failing += [(f"property (line {p.line}) '{p.text}' does not hold: {p.detail}", p) for p in mine if not p.holds]
     warnings = list(machine.warnings) + [w for w, _ in failing]
-    return LeanResult(lean, warnings, props, machine, mine, suggest_fixes(text, machine, failing))
+    named_text, named = name_unlabeled(text, every=True)
+    return LeanResult(lean, warnings, props, machine, mine, suggest_fixes(text, machine, failing),
+                      named_text if named else None)
 
 
 __all__ = ["LeanResult", "Property", "UnsupportedDiagram", "UserProperty", "state_to_lean"]

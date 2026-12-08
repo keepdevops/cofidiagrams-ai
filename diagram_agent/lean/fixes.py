@@ -90,10 +90,11 @@ def _default_event(dst: str) -> str:
     return "to" + "".join(w[0].upper() + w[1:] for w in words) if words else "stop"
 
 
-def name_unlabeled(text: str) -> tuple[str, list[str]]:
+def name_unlabeled(text: str, every: bool = False) -> tuple[str, list[str]]:
     """Name the arrows that nothing could choose between: no event, no condition,
-    leaving one state for different places. -> (text, ["line N: name", …]); any
-    other text, including other kinds of diagram, comes back unchanged."""
+    leaving one state for different places. With `every`, name each arrow that has
+    no event. -> (text, ["line N: name", …]); any other text, including other kinds
+    of diagram, comes back unchanged."""
     if "[*]" not in text:
         return text, []
     try:
@@ -103,11 +104,11 @@ def name_unlabeled(text: str) -> tuple[str, list[str]]:
         return text, []
     groups: dict[str, list[Transition]] = {}
     for t in m.transitions:
-        if t.auto and not t.guard and t.src not in h.pseudo:  # forks and choices have no events
+        if t.auto and (every or not t.guard) and t.src not in h.pseudo:  # forks and choices have no events
             groups.setdefault(t.src, []).append(t)
     edit, named = _Edit(text), []
     for src, ts in groups.items():
-        if len({t.dst for t in ts}) < 2:
+        if not every and len({t.dst for t in ts}) < 2:
             continue
         taken = {t.event for t in m.transitions if t.src == src}
         for t in ts:

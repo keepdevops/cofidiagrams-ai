@@ -38,6 +38,13 @@ export default function useLeanFlow({ src, setSrc, block, blockIdx, setBlockIdx,
     lean.run({ ...block, code: fixed.code }, block.lang, `Applied: ${done}. Re-checked:`);
   };
 
+  const applyFixAll = () => {
+    const placed = replaceBlock(src, block.code, lean.fixAll);
+    if (placed.problem) { say(placed.problem, 'error'); return; }
+    setSrc(placed.src);
+    lean.run({ ...block, code: lean.fixAll }, block.lang, 'Named the unnamed arrows. Re-checked:');
+  };
+
   // Editor's diagram -> Lean: a state diagram converts directly, a flowchart is
   // drafted first, anything else is refused with a message.
   // Fix / Convert's "Diagram → Lean 4": route the selected block by its kind.
@@ -62,5 +69,5 @@ export default function useLeanFlow({ src, setSrc, block, blockIdx, setBlockIdx,
     say(`Lean needs a state diagram or a flowchart (PlantUML or Mermaid); the editor holds a ${kind} diagram`, 'warn');
   };
 
-  return { draftAndExport, applyFix, startFrom, toLean };
+  return { draftAndExport, applyFix, applyFixAll, startFrom, toLean };
 }

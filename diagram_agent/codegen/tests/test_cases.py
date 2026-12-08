@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from diagram_agent.codegen.compute.cases import build_cases, run_step
+from diagram_agent.codegen.compute.cases import build_cases, run_step, walk_step
 from diagram_agent.codegen.compute.model import Move
 from diagram_agent.codegen.compute.protocol import case_lines, expected_lines, name_lines
 from diagram_agent.codegen.compute.reading import read
@@ -14,6 +14,26 @@ from diagram_agent.codegen.tests.samples import SAMPLES
 def load(name):
     r = read(SAMPLES[name])
     return r, build_tables(r)
+
+
+class WalkStepTest(unittest.TestCase):
+    def test_the_way_through_states_that_are_left_at_once(self) -> None:
+        r, t = load("auto_chain")
+        walk = walk_step(r, t, r.states.index("A"), r.events.index("go"), {})
+        self.assertEqual([r.states[s] for s in walk.path], ["B", "C", "D"])
+
+    def test_asks_only_when_it_gets_there(self) -> None:
+        r, t = load("condition")
+        a, go = r.states.index("A"), r.events.index("go")
+        self.assertEqual(r.conditions[walk_step(r, t, a, go, {}).need], "ready")
+        self.assertEqual(walk_step(r, t, a, go, {0: False}).path, (a,))
+
+    def test_active_drawn_states(self) -> None:
+        r, _ = load("concurrent")
+        self.assertEqual(r.active[r.initial], ("A", "X"))
+        r, t = load("composite")
+        walk = walk_step(r, t, r.initial, r.events.index("start"), {})
+        self.assertEqual(r.active[walk.path[-1]], ("Running",))
 
 
 class RunStepTest(unittest.TestCase):

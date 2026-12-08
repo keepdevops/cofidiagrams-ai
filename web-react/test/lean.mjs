@@ -54,6 +54,8 @@ async function convert(page, text) {
   await page.waitForFunction(() => !document.querySelector('.convert-bar button[disabled]'), null, { timeout: 15000 })
     .catch((err) => console.error('convert never finished:', err.message));
   await page.waitForTimeout(200);
+  const show = page.locator('.convert-warnings button:has-text("Show")');
+  if (await show.count()) await show.click(); // the warning list opens on request
   return {
     status: (await page.locator('.convert .statusbar').innerText()).trim(),
     kind: await page.locator('.convert .statusbar').getAttribute('data-kind'),
@@ -142,12 +144,13 @@ async function scenarios(label, ctx, setCheckerDown) {
   // The pane renders only visible lines; the whole file is checked via Save .lean below.
   check(ok.out.includes('namespace ESP32Camera'), 'Lean source in the output pane');
   check(ok.kind === 'ok' && /Lean 4/.test(ok.status), `status: ${ok.status}`);
-  check(ok.head.includes('Output (Lean 4)') && ok.head.includes('Save .lean') && !ok.head.includes('Open in editor'),
-    'output header offers Save .lean instead of Open in editor');
+  check(ok.head.includes('Output (Lean 4)') && !ok.head.includes('Open in editor'),
+    'Lean output offers no Open in editor');
   check(ok.warnings.length === 0, 'no warnings for the ESP32 machine');
   check(ok.head.includes('Check with Lean'), 'output header offers Check with Lean');
 
-  await page.click('.convert-col-head button:has-text("Save .lean")');
+  await page.click('.convert-foot button:has-text("Export")');
+  await page.click('.convert-export button:has-text("Save .lean")');
   await page.waitForFunction(() => (window.__saved || []).length > 0, null, { timeout: 5000 })
     .catch((err) => console.error('save never happened:', err.message));
   const saved = await page.evaluate(() => window.__saved);
@@ -163,8 +166,7 @@ async function scenarios(label, ctx, setCheckerDown) {
 
   const nested = await convert(page, NESTED);
   check(nested.kind === 'error' && /line 3/.test(nested.status) && /composite/.test(nested.status), `nested state rejected: ${nested.status}`);
-  check(!nested.head.includes('Save .lean') && !nested.head.includes('Check with Lean'),
-    'no Save .lean / Check with Lean after a failed export');
+  check(!nested.head.includes('Check with Lean'), 'no Check with Lean after a failed export');
   check((await leanRows(page)).length === 0, 'old check results cleared after a failed export');
 
   const before = calls;

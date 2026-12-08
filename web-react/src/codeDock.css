@@ -1,0 +1,27 @@
+/* The code bar under the Editor. Status is shape (✓ ▲ ✕) plus colour. */
+.code-dock { flex: 0 0 auto; max-height: 40%; overflow: auto; padding: var(--space-1) var(--space-3); font-size: 12px; background: var(--color-panel); border-top: 1px solid var(--color-border); }
+.dock-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-1) 0; }
+.dock-row[data-kind=ok] > span { color: var(--color-ok); }
+.dock-row[data-kind=warn] > span { color: var(--color-warn); }
+.dock-row[data-kind=error] > span { color: var(--color-error); }
+.dock-row[data-kind=info] > span { color: var(--color-muted); }
+.dock-warnings { margin: 0; padding: 0; list-style: none; color: var(--color-warn); }
+.dock-code progress { width: 10em; accent-color: var(--color-accent); }
+.dock-seconds { color: var(--color-muted); }
+.dock-code-status[data-kind=ok] { color: var(--color-ok); }
+.dock-code-status[data-kind=warn] { color: var(--color-warn); }
+.dock-code-status[data-kind=error] { color: var(--color-error); }
+.dock-code-status[data-kind=info] { color: var(--color-muted); }
+.code-view-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dock-here { color: var(--color-here); }
+.dock-ask { display: inline-flex; align-items: center; gap: var(--space-2); }
+.dock-trail { padding: var(--space-1) 0; font-family: var(--font-mono); color: var(--color-muted); }
+/* Same look as the bars above (styles.css .convert-bar). */
+.code-dock label { display: flex; align-items: center; gap: var(--space-1); color: var(--color-muted); }
+.code-dock select, .code-dock button {
+  background: var(--color-panel-2); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2); font-size: 12px; cursor: pointer;
+}
+.code-dock button:hover:not(:disabled) { border-color: var(--color-accent); }
+.code-dock button:disabled { opacity: 0.5; cursor: not-allowed; }

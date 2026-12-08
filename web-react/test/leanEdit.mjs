@@ -170,7 +170,8 @@ if (LIVE) {
   await settle(page, 600000);
   const st = await statusOf(page);
   check(/Fixed after/.test(st.text), `real model + Lean fixed it: ${st.text}`);
-  await page.click('.convert-col-head button:has-text("Save .lean")');
+  await page.click('.convert-foot button:has-text("Export")');
+  await page.click('.convert-export button:has-text("Save .lean")');
   await page.waitForFunction(() => window.__saved.length > 0, null, { timeout: 5000 })
     .catch((err) => console.error('save never happened:', err.message));
   const whole = (await page.evaluate(() => window.__saved))[0] || '';

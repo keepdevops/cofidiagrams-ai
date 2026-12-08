@@ -13,6 +13,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
+from diagram_agent import codegen
 from diagram_agent.codegen import Busy
 from diagram_agent.corrector import Settings
 from diagram_agent.server import Handler
@@ -102,7 +103,7 @@ class ConvertValidationTest(unittest.TestCase):
         self.assertIn("line 1", body["error"])
 
     def test_code_when_busy_is_429(self) -> None:
-        with mock.patch("diagram_agent.server.generate_code", side_effect=Busy("busy: try again")):
+        with mock.patch("diagram_agent.code_routes.generate_code", side_effect=Busy("busy: try again")):
             status, body = self._post("/api/code", {"source": "[*] --> A", "language": "python"})
         self.assertEqual((status, body["error"]), (429, "busy: try again"))
 
@@ -112,6 +113,32 @@ class ConvertValidationTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["check"]["status"], "checked")
         self.assertIn("def step", body["code"])
+
+    def test_code_check_reports_a_refusal_in_the_body(self) -> None:
+        status, body = self._post("/api/code/check", {"source": "[*] --> A : go"})
+        self.assertEqual((status, body["ready"], body["problem"]["line"]), (200, False, 1))
+
+    def test_code_check_needs_a_source(self) -> None:
+        status, body = self._post("/api/code/check", {"source": 3})
+        self.assertEqual((status, "source" in body["error"]), (400, True))
+
+    def test_code_check_takes_no_generation_slot(self) -> None:
+        with codegen.SLOTS, codegen.SLOTS:
+            status, body = self._post("/api/code/check", {"source": "[*] --> A"})
+        self.assertEqual((status, body["ready"]), (200, True))
+
+    def test_code_step(self) -> None:
+        body = {"source": "[*] --> A\nA --> B : go", "state": "A", "event": "go", "answers": {}}
+        status, got = self._post("/api/code/step", body)
+        self.assertEqual((status, got["state"]), (200, "B"))
+
+    def test_code_step_rejects_bad_bodies(self) -> None:
+        good = {"source": "[*] --> A\nA --> B : go [x]", "state": "A", "event": "go", "answers": {}}
+        for change, word in (({"source": ""}, "source"), ({"event": "fly"}, "event"), ({"state": 3}, "state"),
+                             ({"event": None}, "event"), ({"answers": {"x": "yes"}}, "answers"), ({"answers": 1}, "answers")):
+            with self.subTest(change):
+                status, got = self._post("/api/code/step", {**good, **change})
+                self.assertEqual((status, word in got["error"]), (400, True), got)
 
     def test_missing_text_is_400(self) -> None:
         status, _ = self._post("/api/convert", {"target": "plantuml"})

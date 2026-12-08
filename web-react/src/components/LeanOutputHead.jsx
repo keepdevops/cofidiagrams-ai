@@ -1,6 +1,7 @@
-// Buttons over the Lean output: Check with Lean, Fix with AI ✦ (Cancel while it
-// runs), Use closest draft (after a failed fix), Open .lean and Save .lean. The
-// output pane itself is an editable Lean editor, so hand edits are checked too.
+// Buttons over the output: Open .lean, Fix with AI ✦ (Cancel while it runs), Use
+// closest draft (after a failed fix), Copy and Check with Lean; only Open .lean and
+// Copy when the output isn't Lean. The Lean output is editable, so hand edits are
+// checked too. Save .lean lives in the bottom bar's Export.
 
 import { useRef } from 'react';
 
@@ -18,11 +19,13 @@ export default function LeanOutputHead({ out, busy, lean, fix, onOpenLean, openO
       <input ref={fileRef} type="file" accept=".lean,text/plain" hidden onChange={pick} />
     </>
   );
-  if (openOnly) return open;
+  const copy = (
+    <button type="button" className="link" disabled={!out} onClick={() => navigator.clipboard?.writeText(out)}>Copy</button>
+  );
+  if (openOnly) return <>{open}{copy}</>;
   return (
     <>
-      <button type="button" className="link" disabled={!out || busy} onClick={() => lean.checkNow(out)}
-        title="Compile with Lean (needs the lean service: docker compose --profile lean)">Check with Lean</button>
+      {open}
       {fix.running ? (
         <button type="button" className="link" onClick={fix.cancel}>Cancel fix</button>
       ) : (
@@ -33,8 +36,9 @@ export default function LeanOutputHead({ out, busy, lean, fix, onOpenLean, openO
         <button type="button" className="link" onClick={fix.useCandidate}
           title="Load the model's closest attempt (still rejected by Lean) to finish by hand">Use closest draft</button>
       )}
-      {open}
-      <button type="button" className="link" disabled={!out} onClick={() => lean.save(out)}>Save .lean</button>
+      {copy}
+      <button type="button" className="primary" disabled={!out || busy} onClick={() => lean.checkNow(out)}
+        title="Compile with Lean (needs the lean service: docker compose --profile lean)">Check with Lean</button>
     </>
   );
 }

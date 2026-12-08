@@ -3,23 +3,13 @@
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Toolbar from './components/Toolbar.jsx';
-import Editor from './components/Editor.jsx';
-import Preview from './components/Preview.jsx';
-import SwarmLog from './components/SwarmLog.jsx';
 import ConvertPanel from './components/ConvertPanel.jsx';
-import Split from './components/Split.jsx';
-import EditorBar from './components/EditorBar.jsx';
-import ImageView from './components/ImageView.jsx';
-import HtmlView from './components/HtmlView.jsx';
+import EditorView from './components/EditorView.jsx';
 import { getOrientation, setOrientation } from './lib/compute/orientation.js';
-import { isLean } from './lib/compute/leanDiagram.js';
-import LeanPreview from './components/LeanPreview.jsx';
-import { detectFormat, looksLikeProse, docToDescription } from './lib/compute/mdBlocks.js';
+import { looksLikeProse, docToDescription } from './lib/compute/mdBlocks.js';
 import useFileActions from './hooks/useFileActions.js';
-import useCodeRequest from './hooks/useCodeRequest.js';
+import useCodeDock from './hooks/useCodeDock.js';
 
-// mermaid is ~1.7 MB; load it only when a Mermaid diagram is actually previewed.
-const MermaidView = lazy(() => import('./components/MermaidView.jsx'));
 // React Flow + dagre are heavy; load the Graph editor only when its tab is opened.
 const GraphView = lazy(() => import('./components/GraphView.jsx'));
 // CodeMirror language packs load with the Code tab.
@@ -136,7 +126,7 @@ export default function App() {
     setView('convert');
   }, [text, setStatus]);
 
-  const toCode = useCodeRequest({ text, setStatus, setView });
+  const dock = useCodeDock({ text, setText: onEditText, setStatus });
 
   const onFix = useCallback(() => {
     if (!text.trim()) { setStatus('Nothing to fix', 'warn'); return; }
@@ -206,12 +196,11 @@ export default function App() {
           </Suspense>
         </div>
       )}
-      {/* Code stays mounted once visited, so generated code isn't lost by switching tabs. */}
+      {/* Code stays mounted once visited, so what you pasted there isn't lost by switching tabs. */}
       {codeOpened && (
         <div style={{ display: view === 'code' ? 'contents' : 'none' }}>
           <Suspense fallback={<div className="preview-empty">Loading code view…</div>}>
             <CodeView
-              diagram={text} visible={view === 'code'} request={toCode.request} onRequestTaken={toCode.taken}
               onOpenInEditor={(t) => { onEditText(t); setView('editor'); setStatus('Loaded generated diagram', 'ok'); }}
               onOpenInGraph={(t) => { onEditText(t); setPendingGraphImport(true); setView('graph'); }}
             />
@@ -237,57 +226,15 @@ export default function App() {
           />
         </Suspense>
       ) : view === 'convert' || view === 'matrix' || view === 'code' ? null : (
-        <>
-          <EditorBar
-            onExample={onExample}
-            onClear={onClearEditor}
-            onFix={onFix}
-            onGenerate={onGenerate}
-            onLean={onLean}
-            onToCode={toCode.onToCode}
-            onSaveHtml={() => onFileSaveAs('html')}
-            saving={fileBusy}
-            running={agent.running}
-            orientation={orientation}
-            onOrient={onOrient}
-          />
-
-          <SwarmLog
-            open={logOpen}
-            title={agent.title}
-            log={agent.log}
-            running={agent.running}
-            onClose={() => setLogOpen(false)}
-            onCancel={agent.cancel}
-          />
-
-          <main className="workspace">
-            <Split storageKey="plantuml-editor.split">
-              <div className="editor-pane">
-                <Editor value={text} onChange={onEditText} />
-              </div>
-              {importedImage?.html ? (
-                <HtmlView page={importedImage} busy={fileBusy} onDrawNavigation={onDrawNavigation} />
-              ) : importedImage ? (
-                <ImageView image={importedImage} name={fileName} />
-              ) : detectFormat(text) === 'mermaid' ? (
-                <Suspense fallback={<section className="preview-pane"><div className="preview-empty">Loading Mermaid…</div></section>}>
-                  <MermaidView text={text} onStatus={setStatus} />
-                </Suspense>
-              ) : isLean(text) ? (
-                <LeanPreview text={text} server={serverBase} onStatus={setStatus} />
-              ) : (
-                <Preview
-                  text={text}
-                  server={serverBase}
-                  onStatus={setStatus}
-                />
-              )}
-            </Split>
-          </main>
-
-          <footer className="statusbar editor-status" data-kind={status.kind}>{status.text}</footer>
-        </>
+        <EditorView
+          bar={{
+            onExample, onClear: onClearEditor, onFix, onGenerate, onLean,
+            onSaveHtml: () => onFileSaveAs('html'), saving: fileBusy, running: agent.running, orientation, onOrient,
+          }}
+          log={{ open: logOpen, title: agent.title, log: agent.log, running: agent.running, onClose: () => setLogOpen(false), onCancel: agent.cancel }}
+          dock={dock} text={text} onEditText={onEditText} serverBase={serverBase} fileName={fileName} fileBusy={fileBusy}
+          importedImage={importedImage} onDrawNavigation={onDrawNavigation} status={status} setStatus={setStatus}
+        />
       )}
     </div>
   );

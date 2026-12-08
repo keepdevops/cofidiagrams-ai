@@ -79,6 +79,12 @@ export const site = (text) => post('/api/site', { text });
 export const codeFromState = (source, language, signal) =>
   post('/api/code', { source, language }, signal);
 
+// POST /api/code/check -> { ready, problem, warnings, waits_in, events, fixed }.
+export const checkState = (source, signal) => post('/api/code/check', { source }, signal);
+
+// POST /api/code/step {source, state, event, answers} -> where one step goes.
+export const stepState = (body, signal) => post('/api/code/step', body, signal);
+
 // POST /api/convert. For target 'lean4' the reply's `diagram` is Lean 4 source and
 // `warnings` lists properties that don't hold; ok=false carries the reason in `error`.
 export const convert = (text, target, signal) =>

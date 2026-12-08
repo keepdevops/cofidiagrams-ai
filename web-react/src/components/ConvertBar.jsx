@@ -1,16 +1,35 @@
-// Controls row of the Fix / Convert panel: load, Auto, block picker, mode and
-// target selects, and the run buttons. Stateless: ConvertPanel owns all state and
+// Controls row of the Fix / Convert panel: Load, Save, the source format, Auto, then
+// at the right the mode, its target and the primary run button. Stateless: ConvertPanel owns all state and
 // handlers and passes them in.
 
 import { PUML_TYPES } from '../lib/compute/convertType.js';
 
 export default function ConvertBar({
-  fileRef, onLoadFile, runAuto, busy, genFmt, setGenFmt, cancelGenerate, mode, setMode, prompts, src, blocks, blockIdx, setBlockIdx, srcFmt, targetFmt, setTargetFmt, targetType, setTargetType, genType, setGenType, runGenerate, runConvert, runAI, aiDisabled,
+  fileRef, onLoadFile, onSave, runAuto, busy, genFmt, setGenFmt, cancelGenerate, mode, setMode, prompts, src, blocks, blockIdx, setBlockIdx, srcFmt, targetFmt, setTargetFmt, targetType, setTargetType, genType, setGenType, runGenerate, runConvert, runAI, aiDisabled,
 }) {
   return (
   <div className="convert-bar">
-    <button type="button" onClick={() => fileRef.current?.click()}>Load .md</button>
+    <button type="button" title="Load a Markdown or diagram file" onClick={() => fileRef.current?.click()}>Load</button>
     <input ref={fileRef} type="file" accept=".md,.markdown,.txt,.puml,.mmd" hidden onChange={onLoadFile} />
+    <button type="button" title="Save the source" onClick={onSave} disabled={!src}>Save</button>
+    <span className="convert-sep" />
+
+    {mode !== 'generate' && (
+      <>
+        <label>
+          Source format
+          <span className={`badge ${srcFmt === 'unknown' ? 'err' : 'ok'}`}>{srcFmt}</span>
+        </label>
+        {blocks.length > 1 && (
+          <label>
+            Block
+            <select value={blockIdx} onChange={(e) => setBlockIdx(Number(e.target.value))}>
+              {blocks.map((b, i) => <option key={i} value={i}>#{i + 1} · {b.lang}</option>)}
+            </select>
+          </label>
+        )}
+      </>
+    )}
 
     <button type="button" className="auto-btn" onClick={runAuto} disabled={busy}
       title="Auto-convert the whole .md to diagrams + code">Auto ✦</button>
@@ -23,25 +42,13 @@ export default function ConvertBar({
     </label>
     {busy && <button type="button" onClick={cancelGenerate}>Stop</button>}
 
-    {mode === 'generate' ? (
+    <span className="spacer" />
+
+    {mode === 'generate' && (
       <span className={`badge ${prompts.length || src.trim() ? 'ok' : 'err'}`}>
         {prompts.length ? `prompts: ${prompts.length}` : 'whole text'}
       </span>
-    ) : (
-      <>
-        {blocks.length > 1 && (
-          <label>
-            Block
-            <select value={blockIdx} onChange={(e) => setBlockIdx(Number(e.target.value))}>
-              {blocks.map((b, i) => <option key={i} value={i}>#{i + 1} · {b.lang}</option>)}
-            </select>
-          </label>
-        )}
-        <span className={`badge ${srcFmt === 'unknown' ? 'err' : 'ok'}`}>source: {srcFmt}</span>
-      </>
     )}
-
-    <span className="spacer" />
 
     <label>
       Mode
@@ -82,26 +89,26 @@ export default function ConvertBar({
     )}
 
     {mode === 'generate' ? (
-      <button type="button" onClick={runGenerate} disabled={busy || (prompts.length === 0 && !src.trim())}
+      <button type="button" className="primary" onClick={runGenerate} disabled={busy || (prompts.length === 0 && !src.trim())}
         title="Generate diagram(s) from the prompts in the document, or from the whole text if none">
         {prompts.length ? `Generate diagrams (${prompts.length}) ✦` : 'Generate from text ✦'}
       </button>
     ) : mode === 'state' ? (
-      <button type="button" onClick={runConvert} disabled={busy}
+      <button type="button" className="primary" onClick={runConvert} disabled={busy}
         title="Ask the model to redraw a flowchart as a state diagram (added to Source) and convert it to Lean; review it before trusting proofs">
         Draft state + Lean ✦
       </button>
     ) : mode === 'lean' ? (
-      <button type="button" onClick={runConvert} disabled={busy}
+      <button type="button" className="primary" onClick={runConvert} disabled={busy}
         title="State diagrams translate to Lean 4 with checkable theorems (no model); flowcharts get a state diagram drafted by the model first. The statechart is drawn under the Lean.">
         Convert to Lean
       </button>
     ) : (
       <>
-        <button type="button" onClick={runConvert} disabled={busy}>Convert</button>
         <button type="button" onClick={runAI} disabled={aiDisabled} title="Use the local model (PlantUML output only)">
           Convert with AI ✦
         </button>
+        <button type="button" className="primary" onClick={runConvert} disabled={busy}>Convert</button>
       </>
     )}
   </div>

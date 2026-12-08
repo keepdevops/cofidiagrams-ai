@@ -55,7 +55,7 @@ def _lost_events(f: _Flattener) -> None:
 
 
 def _walk(m: StateMachine, h: Hierarchy, f: _Flattener):
-    """Every flat state and its picks: (names, {(state, event name): [(dst, fired)]}, choices)."""
+    """Every flat state and its picks: (names, start, {(state, event name): [(dst, fired)]}, choices, drawn states per state)."""
     configs: dict[frozenset, int] = {}
     names: list[str] = []
     queue: deque = deque()
@@ -103,7 +103,8 @@ def _walk(m: StateMachine, h: Hierarchy, f: _Flattener):
         except UnsupportedDiagram as exc:
             logger.info("not adding unreachable %s: %s", s, exc)
         drain()
-    return names, initial, picks, choices
+    leaves = {i: tuple(s for s in m.states if s in k and s not in h.pseudo) for k, i in configs.items()}
+    return names, initial, picks, choices, tuple(leaves.get(i, ()) for i in range(len(names)))
 
 
 def _check_choices(arrows, moves, auto) -> None:
@@ -153,7 +154,7 @@ def read(text: str) -> Reading:
     flat_warnings = parse_state_diagram(puml).warnings  # also raises the reader's own refusals
     f = _Flattener(m, h, MAX_STATES)
     _lost_events(f)
-    names, initial, picks, choices = _walk(m, h, f)
+    names, initial, picks, choices, active = _walk(m, h, f)
 
     order = sorted(range(len(f.trans)), key=lambda i: f.trans[i].line)
     events = tuple(e for e in m.events if e != _AUTO)
@@ -183,4 +184,4 @@ def read(text: str) -> Reading:
     warnings += tuple(f"line {a.line}: this arrow can never be taken, so the code never takes it"
                       for i, a in enumerate(arrows) if i not in taken)
     return Reading(tuple(names), events, conditions, actions, initial, m.title, arrows,
-                   moves, auto, frozenset(choices), warnings)
+                   moves, auto, frozenset(choices), warnings, active)

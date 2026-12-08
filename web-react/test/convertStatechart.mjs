@@ -75,5 +75,45 @@ else if (await page.locator('.lean-chart svg').count()) fail('E: old chart still
 else pass('E: a sequence diagram gets a clear message and no chart');
 
 await page.screenshot({ path: '../scripts/.playwright-mcp/convert-statechart.png' });
+// The statechart window's top edge drags up and down; the size is remembered.
+await convert('@startuml\n[*] --> Idle\nIdle --> Busy : go\nBusy --> Idle : done\n@enduml');
+const chartHeight = () => page.locator('.lean-chart').evaluate((e) => e.getBoundingClientRect().height);
+const dragBy = async (dy) => {
+  const box = await page.locator('.lean-chart-gutter').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + dy, { steps: 5 });
+  await page.mouse.up();
+};
+try {
+  const start = await chartHeight();
+  await dragBy(-120);
+  const taller = await chartHeight();
+  await dragBy(200);
+  const shorter = await chartHeight();
+  if (Math.abs(taller - start - 120) > 8 || Math.abs(taller - shorter - 200) > 8) fail(`R1: drag gave ${start} → ${taller} → ${shorter}`);
+  else pass('R1: the statechart window drags up and down');
+  await dragBy(2000);
+  const smallest = await chartHeight();
+  await dragBy(-2000);
+  const code = await page.locator('.convert-col:has(.convert-col-head:has-text("Output")) .convert-edit').evaluate((e) => e.getBoundingClientRect().height);
+  if (smallest < 60 || code < 60) fail(`R2: a window can be dragged out of sight (chart ${smallest}, code ${code})`);
+  else pass('R2: neither window can be dragged out of sight');
+  const kept = await chartHeight();
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('.seg button:has-text("Fix / Convert")');
+  await modeSel.selectOption('lean');
+  await convert('@startuml\n[*] --> Idle\nIdle --> Busy : go\nBusy --> Idle : done\n@enduml'); // same diagram: same room
+  if (Math.abs(await chartHeight() - kept) > 8) fail('R3: the size was not remembered');
+  else pass('R3: the size is remembered');
+  await page.locator('.lean-chart-gutter').dblclick();
+  if (Math.abs(await chartHeight() - start) > 8) fail('R4: double-click did not reset');
+  else pass('R4: double-click resets the size');
+  await page.click('.lean-chart button:has-text("Hide")');
+  if (await page.locator('.lean-chart-gutter').count() || await chartHeight() > 60) fail('R5: hidden chart still takes room');
+  else pass('R5: Hide still collapses it');
+  await page.click('.lean-chart button:has-text("Show")');
+} catch (err) { fail('R: ' + err.message.split('\n')[0]); }
+
 await browser.close();
 if (failed) { console.log(`${failed} failed`); process.exitCode = 1; }

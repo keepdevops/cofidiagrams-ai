@@ -1,4 +1,4 @@
-// Diagram → code: what is sent to the bridge, what is accepted back, and what the
+// Code from a diagram: what is sent to the bridge, what is accepted back, and what the
 // status line says. Plain Node, bridge stubbed. Run: node test/codeFromDiagram.mjs
 import assert from 'node:assert/strict';
 import { codeStatus } from '../src/lib/compute/codeStatus.js';
@@ -56,7 +56,7 @@ await check('edited or out-of-date results stop claiming to be checked', () => {
   assert.doesNotMatch(edited.text, /^Checked/);
   const stale = codeStatus(reply(), { stale: true });
   assert.equal(stale.kind, 'warn');
-  assert.match(stale.text, /Generate again/);
+  assert.match(stale.text, /Get code again/);
   assert.equal(codeStatus(reply('failed'), { edited: true }).canSave, false);
 });
 

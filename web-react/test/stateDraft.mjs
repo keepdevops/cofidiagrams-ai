@@ -84,7 +84,7 @@ async function scenarios(label, ctx, { stub }) {
   check(head.includes('Output (Lean 4)') && /namespace \w+/.test(out), 'Output holds the Lean code');
   check(/Drafted a state diagram/.test(s.text) && /Lean 4/.test(s.text) && s.kind !== 'error', `status: ${s.text}`);
   check(rows.some((n) => /Made by the model/.test(n)), 'review notes stay visible next to the Lean results');
-  check(head.includes('Check with Lean') && head.includes('Save .lean'), 'Check with Lean / Save .lean offered');
+  check(head.includes('Check with Lean'), 'Check with Lean offered');
   check(await page.locator('.convert-bar label:has-text("Mode") select').inputValue() === 'lean', 'mode switched to State → Lean 4');
 
   await page.click('.convert-bar button:has-text("Convert to Lean")');

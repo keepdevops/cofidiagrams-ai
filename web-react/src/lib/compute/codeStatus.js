@@ -5,7 +5,7 @@ export function codeStatus(reply, { edited = false, stale = false } = {}) {
   const { check, lean } = reply;
   const failed = check.status === 'failed' || lean.status === 'disagrees';
   const canSave = !failed;
-  if (stale) return { kind: 'warn', canSave, text: 'The diagram or language changed since this code was written: Generate again.' };
+  if (stale) return { kind: 'warn', canSave, text: 'The diagram or language changed since this code was written: Get code again.' };
   if (edited) return { kind: 'warn', canSave, text: 'You edited the code, so the check no longer applies to it.' };
   if (check.status === 'failed') return { kind: 'error', canSave, text: `Failed: ${check.detail}` };
   if (lean.status === 'disagrees') return { kind: 'error', canSave, text: `Failed: Lean disagrees: ${lean.detail}` };

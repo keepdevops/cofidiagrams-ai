@@ -35,7 +35,7 @@ const darkHl = HighlightStyle.define([
   { tag: [t.meta, t.macroName, t.processingInstruction], color: 'var(--cm-meta)' },
 ]);
 
-export default function CodeEditor({ value, onChange, lang }) {
+export default function CodeEditor({ value, onChange, lang, readOnly = false }) {
   const hostRef = useRef(null);
   const viewRef = useRef(null);
   const langComp = useRef(new Compartment());
@@ -49,6 +49,8 @@ export default function CodeEditor({ value, onChange, lang }) {
     const state = EditorState.create({
       doc: value,
       extensions: [
+        EditorState.readOnly.of(readOnly),
+        EditorView.editable.of(!readOnly),
         lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(),
         history(), bracketMatching(), closeBrackets(), indentOnInput(),
         syntaxHighlighting(darkHl, { fallback: true }),

@@ -85,6 +85,7 @@ class Transcript:
     note: str | None = None
     warnings: list[str] = field(default_factory=list)  # non-fatal notes for the UI
     fixes: list[dict] = field(default_factory=list)    # lean4: suggested fixes (lean/fixes.py)
+    fix_all: str | None = None                         # lean4: every unnamed arrow named
 
     @property
     def last_error(self) -> str | None:
@@ -225,7 +226,7 @@ class Corrector:
                 + (f" ({mine} of your properties read)" if mine else "")
                 + (f", {len(r.warnings)} warning(s)." if r.warnings else "."))
         return Transcript(True, r.lean, [Attempt(0, r.lean, ValidationResult(True))], note, r.warnings,
-                          [f.as_dict() for f in r.fixes])
+                          [f.as_dict() for f in r.fixes], r.fix_all)
 
     def lean_fix(self, source: str, should_stop=lambda: False) -> dict:
         """Model + Lean checker loop for a Lean file (lean/fix_loop.py). Raises

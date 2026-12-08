@@ -36,6 +36,7 @@ class Reading:
     auto: dict[int, tuple[Candidate, ...]]               # arrows with no event
     must_move: frozenset[int]                            # a choice is active here
     warnings: tuple[str, ...]
+    active: tuple[tuple[str, ...], ...] = ()             # per state: the drawn states it is in
 
 
 @dataclass(frozen=True)
@@ -65,3 +66,12 @@ class Case:
     event: int
     true: tuple[int, ...]   # conditions answered yes
     want: Move | None       # resting state and actions; None: an error
+
+
+@dataclass(frozen=True)
+class Walk:
+    """One step, state by state."""
+    path: tuple[int, ...]     # states entered, in order; the last is where it rests
+    actions: tuple[int, ...]
+    need: int | None = None   # a condition to answer before it can go on
+    error: bool = False
