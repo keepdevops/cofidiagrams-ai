@@ -7,7 +7,7 @@ const VIEWS = [
   ['Fix / Convert', 'Load/paste a .md or diagram and convert PlantUML ↔ Mermaid, change diagram type, or generate diagrams from prose. Auto ✦ converts a whole doc.'],
   ['Graph', 'Edit the diagram as a node/edge graph and apply changes back to the editor.'],
   ['Designer', 'Visual canvas: drop shapes, group into containers, and apply the design to the editor.'],
-  ['Code', 'Diagram → code takes the Editor’s diagram: state diagrams (and Lean state machines) give checked code, class diagrams give skeletons, anything else gets an unchecked model draft. Pick Python, C++, Rust, Go, Bash, Lean 4, or All languages to see them side by side. Code → diagram draws another view of the Editor’s diagram (control flow and module structure come straight from a state diagram; the rest are unchecked model drafts) or draws pasted source code.'],
+  ['Code', 'Diagram → code takes the Editor’s diagram: state diagrams (and Lean state machines) give checked code, class diagrams give skeletons, anything else gets an unchecked model draft. Pick Python, C++, Rust, Go, Bash, Lean 4, or All languages to see them side by side. Code → diagram draws another view of the Editor’s diagram (control flow and module structure come straight from a state diagram, and a call graph from a state or component diagram; the rest are unchecked model drafts) or draws pasted source code.'],
 ];
 
 const ACTIONS = [

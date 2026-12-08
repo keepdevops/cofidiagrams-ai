@@ -4,6 +4,7 @@
 // existing generate + validate/guard loop produces a validated PlantUML diagram.
 
 import { CODE_LANGS } from './codeDetect.js';
+import { parseGraph } from './graphParse.js';
 
 const labelOf = Object.fromEntries(CODE_LANGS.map((l) => [l.id, l.label]));
 
@@ -66,6 +67,25 @@ export const CODE_DIAGRAMS = [
     instruction: 'a mind map of its main ideas.',
   },
 ];
+
+// Whether the model only handed the diagram back (perhaps with other keywords).
+export function isEcho(source, reply) {
+  const lines = (s) => s.split('\n').map((l) => l.trim().replace(/^(state|rectangle|component)\s+/, '').replace(/\s+/g, ' '))
+    .filter((l) => l && l !== '}' && !l.startsWith('@'));
+  const given = new Set(lines(source));
+  const got = lines(reply);
+  return got.length > 0 && got.filter((l) => given.has(l)).length >= got.length * 0.9;
+}
+
+// The same request as plain facts: a small model cannot copy what it was not given.
+export function buildOutlinePrompt(source, key) {
+  const model = parseGraph(source);
+  const name = new Map(model.nodes.map((n) => [n.id, n.label === '*' ? null : n.label]));
+  const facts = model.edges.filter((e) => name.get(e.source) && name.get(e.target)).map((e) => (
+    `- "${name.get(e.source)}" leads to "${name.get(e.target)}"${e.label ? ` when: ${e.label.replace(/\\n/g, ' ')}` : ''}`));
+  if (!facts.length) return null;
+  return `Draw ${diagramFor(key).instruction}\nDescribe the system given by these facts. Use their names.\n\n${facts.join('\n')}`;
+}
 
 // The generate() description for another view of the diagram in the Editor.
 export function buildViewPrompt(source, key) {

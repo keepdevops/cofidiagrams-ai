@@ -1,0 +1,47 @@
+@startuml
+rectangle "Normal Operation" as Operational {
+  component "Ethernet & Wi-Fi Hotspot Up" as NetActive
+  component "vid_compute Processing" as AppRunning
+  NetActive --> AppRunning : Streams Active
+  AppRunning --> AppRunning : Crash / Stream Drop\n[systemd Restart=always (5s)]
+}
+
+rectangle "Power Loss (G3 State)" as PowerLoss
+rectangle "Hardware & OS Boot" as BIOSBoot {
+  component "BIOS Auto Power-On" as BIOS
+  component "Ubuntu 26.04 Headless Boot" as Kernel
+  BIOS --> Kernel : State After G3 = S0 State\n(multi-user.target)
+}
+
+rectangle "Network Initialization" as NetworkInit {
+  component "Ethernet Autoconnect" as EthUp
+  component "Wi-Fi Hotspot Up" as HotspotUp
+  EthUp --> HotspotUp : nmcli AutoHotspot\n(priority 10)
+  HotspotUp --> [*] : network-online.target Reached
+}
+
+rectangle "Application & Alert Recovery" as ServiceStartup {
+  component "vid_compute.service" as VidService {
+    component "Pre-Start Delay" as VidWait
+    VidWait : ExecStartPre: sleep 10s\n(Cameras & Hotspot settle)
+    component "Headless Execution" as VidExec
+    VidExec : QT_QPA_PLATFORM=offscreen\nvideo/render/plugdev groups
+    VidWait --> VidExec : Launch /opt/vid_compute/vid_compute
+  }
+  component "outage-alert.service" as EmailService {
+    component "Stabilization Delay" as EmailWait
+    EmailWait : ExecStartPre: sleep 15s\n(After vid_compute.service)
+    component "Send Recovery Email" as SendMail
+    SendMail : msmtp -> SMTP\n(Boot time, service status, IPs)
+    EmailWait --> SendMail : Verify active state
+  }
+  VidService --> EmailService : After=vid_compute.service
+}
+
+[*] --> Operational
+Operational --> PowerLoss : AC Power Outage
+PowerLoss --> BIOSBoot : AC Power Restored
+BIOSBoot --> NetworkInit : systemd Starts NetworkManager
+NetworkInit --> ServiceStartup : Triggers Dependent Units
+ServiceStartup --> Operational : Full System Recovered
+@enduml

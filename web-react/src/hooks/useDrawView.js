@@ -3,8 +3,9 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { codeSource } from '../lib/compute/codeSource.js';
-import { diagramFor, buildCodePrompt, buildViewPrompt } from '../lib/compute/codePrompt.js';
-import { stateView } from '../lib/compute/stateViews.js';
+import { diagramFor, buildCodePrompt, buildViewPrompt, buildOutlinePrompt, isEcho } from '../lib/compute/codePrompt.js';
+import { stateView, ownView } from '../lib/compute/stateViews.js';
+import { detectFormat } from '../lib/compute/mdBlocks.js';
 import { plantumlToMermaid } from '../lib/compute/convert.js';
 import { generate } from '../lib/data/agentClient.js';
 
@@ -21,15 +22,25 @@ export default function useDrawView({ origin, text, code, lang, view, format }) 
   const key = JSON.stringify([origin, input, view, format, fromEditor ? '' : lang]);
   const label = diagramFor(view).label;
 
+  const own = useMemo(() => {
+    if (!fromEditor) return null;
+    const same = ownView(editor.source, editor.label, view);
+    if (same === null) return null;
+    return format === 'mermaid' && detectFormat(same) !== 'mermaid' ? plantumlToMermaid(same) : same;
+  }, [fromEditor, editor, view, format]);
+
   const direct = useMemo(() => {
-    if (!fromEditor || editor.kind !== 'state') return null;
+    if (own !== null) return own;
+    // Module structure and control flow read a state diagram; a call graph also reads components.
+    const boxes = view === 'callgraph' && /component/.test(editor.label);
+    if (!fromEditor || (editor.kind !== 'state' && !boxes)) return null;
     try {
       return stateView(editor.source, view, format);
     } catch (err) {
       console.error('direct view failed:', err);
       return null;
     }
-  }, [fromEditor, editor, view, format]);
+  }, [own, fromEditor, editor, view, format]);
 
   const run = async () => {
     if (!input.trim()) { setResult({ key, diagram: '', status: say(fromEditor ? 'The Editor is empty' : 'Paste some code first', 'warn') }); return; }
@@ -41,8 +52,21 @@ export default function useDrawView({ origin, text, code, lang, view, format }) 
     try {
       const d = diagramFor(view);
       const prompt = fromEditor ? buildViewPrompt(input, view) : buildCodePrompt(input, lang, view);
-      const reply = await generate(prompt, d.plantumlType, controller.signal);
+      let reply = await generate(prompt, d.plantumlType, controller.signal);
       if (abortRef.current !== controller) return;
+      if (fromEditor && isEcho(input, reply.diagram || '')) {
+        const outline = buildOutlinePrompt(input, view);
+        if (outline) {
+          setResult({ key, diagram: '', status: say('The model copied your diagram; asking again from its arrows…') });
+          reply = await generate(outline, d.plantumlType, controller.signal);
+          if (abortRef.current !== controller) return;
+        }
+        if (isEcho(input, reply.diagram || '')) {
+          console.error(`the model returned the Editor diagram as its ${label} view`);
+          setResult({ key, diagram: '', status: say(`The model copied your diagram instead of drawing a ${label} view.`, 'error') });
+          return;
+        }
+      }
       let diagram = reply.diagram || '';
       if (format === 'mermaid' && diagram) diagram = plantumlToMermaid(diagram);
       let status = say(reply.note || (reply.ok ? `Generated ${label}.` : 'Best effort.'), reply.ok ? 'ok' : 'warn');
@@ -67,7 +91,13 @@ export default function useDrawView({ origin, text, code, lang, view, format }) 
   let status = current?.status;
   if (direct !== null && !(result?.key === key && result.edited)) {
     diagram = direct;
-    status = say(`${label} drawn straight from your state diagram: the same names and arrows, no model. State descriptions and notes are not carried over.`, 'ok');
+    if (own !== null) status = say(`Your diagram shown as a ${label} diagram: no model needed.`, 'info');
+    else if (view === 'callgraph') {
+      status = say('Call graph drawn from your arrows, no model: an arrow means “leads to”, not a function call. '
+        + 'Nesting is flattened, and state descriptions and notes are left out.', 'info');
+    } else {
+      status = say(`${label} drawn straight from your state diagram: the same names and arrows, no model. State descriptions and notes are not carried over.`, 'ok');
+    }
   } else if (!status) {
     if (!fromEditor) status = say('Paste code, pick a diagram type, Generate ✦');
     else if (editor.kind === 'none') status = say('The Editor is empty: put a diagram there, or switch to Pasted code');

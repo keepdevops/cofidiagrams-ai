@@ -59,6 +59,11 @@ export function codeSource(text) {
   if (format === 'mermaid' && /^Mermaid classDiagram/i.test(kind)) kind = 'class';
   if (format === 'plantuml' && (kind === 'sequence' || kind === 'component') && CLASSY.test(code)) kind = 'class';
   if (/@start(json|yaml|wbs|mindmap|gantt|salt)\b/i.test(code)) kind = code.match(/@start(\w+)/i)[1].toLowerCase();
+  // `[*]` among rectangles / components reads as "state" but cannot render.
+  if (format === 'plantuml' && kind === 'state' && /^\s*(rectangle|component)\s/m.test(code)) {
+    return result('other', code, format, 'component diagram with state syntax',
+      'This mixes component and state syntax, so it does not render. In the Editor, press Fix ✦.');
+  }
   if (kind === 'state' || kind === 'class') return result(kind, code, format, `${kind} diagram`);
   return result('other', code, format, `${kind} diagram`);
 }

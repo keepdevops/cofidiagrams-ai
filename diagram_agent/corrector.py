@@ -28,6 +28,7 @@ from diagram_agent.engine.compute.settings import DEFAULT_MODEL
 from diagram_agent.engine.data import history
 from diagram_agent.lean.fix_loop import extract_lean, fix_lean
 from diagram_agent.lean.fixes import name_unlabeled
+from diagram_agent.mixed_state import as_state
 from diagram_agent.plantuml import ValidationResult
 from diagram_agent.renderers.base import get_validator
 from matrix_client import MatrixSafeClient, MatrixSafeError
@@ -138,6 +139,10 @@ class Corrector:
             note = ("Already valid; no fix needed." if normalized == text
                     else "Repaired by normalization; no model needed.")
             return Transcript(True, normalized, [Attempt(0, normalized, result)], note)
+        states = as_state(normalized)
+        if states and (checked := self._validate(states)).ok:
+            return Transcript(True, states, [Attempt(0, states, checked)],
+                              "It mixed component and state syntax: rectangle / component are now state. No model needed.")
         return self._loop(seed=normalized, initial=result)
 
     def generate(self, description: str, diagram_type: str | None = None) -> Transcript:
