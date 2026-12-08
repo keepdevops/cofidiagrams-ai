@@ -3,65 +3,49 @@
 // structure back to the editor (PlantUML/Mermaid), exports the arranged canvas as
 // PNG/SVG, and opens/saves the layout-capable .graph.json (structure + positions).
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTheme } from '../hooks/useTheme.js';
 import GraphCanvas from './GraphCanvas.jsx';
-import { parseGraph } from '../lib/compute/graphParse.js';
 import { serializeGraph } from '../lib/compute/graphSerialize.js';
 import { autoLayout } from '../lib/compute/graphLayout.js';
 import { addNode, uid } from '../lib/compute/graphModel.js';
 import { openJsonFile, saveJsonFile } from '../lib/data/jsonFile.js';
+import useEditorDrawing from '../hooks/useEditorDrawing.js';
+import DrawingNote from './DrawingNote.jsx';
+import { applyWarning } from '../lib/compute/follow.js';
 
 const LS_KEY = 'plantuml-editor.graph';
-const APPROX = new Set(['sequence', 'mindmap']);
-const dirFor = (type) => (type === 'mindmap' || type === 'wbs' || type === 'sequence' ? 'LR' : 'TB');
+// Types Graph reads but writes back as something simpler.
+const APPROX = new Set(['sequence', 'mindmap', 'activity', 'wbs', 'json', 'yaml', 'state', 'class', 'er']);
+const dirFor = (type) => (['mindmap', 'wbs', 'sequence', 'json', 'yaml'].includes(type) ? 'LR' : 'TB');
+const layout = (parsed) => autoLayout(parsed, dirFor(parsed.type));
 
 export default function GraphView({ text, onApply, setStatus, forceImport, onConsumed }) {
   const theme = useTheme();
   const [model, setModel] = useState(null);
   const [resetKey, setResetKey] = useState(0);
   const [target, setTarget] = useState('plantuml');
-  const textRef = useRef(text);
   const exportRef = useRef(null);
   const handleRef = useRef(null); // FS handle for re-saving .graph.json
-  textRef.current = text;
 
   const reset = useCallback((m) => { setModel(m); setResetKey((k) => k + 1); }, []);
 
-  const importFromEditor = useCallback(() => {
-    const src = textRef.current || '';
-    if (!src.trim()) { setStatus?.('Editor is empty — nothing to import', 'warn'); return; }
-    try {
-      const parsed = parseGraph(src);
-      const m = autoLayout(parsed, dirFor(parsed.type));
-      if (m.nodes.length === 0) { setStatus?.('No graph-style nodes found in the diagram', 'warn'); return; }
-      reset(m);
-      setStatus?.(`Imported ${m.nodes.length} nodes, ${m.edges.length} edges (${m.type})`, 'ok');
-    } catch (err) {
-      console.error('graph import failed:', err);
-      setStatus?.(`Import failed: ${err.message}`, 'error');
-    }
-  }, [reset, setStatus]);
-
-  useEffect(() => {
-    // Opened via "Open in graph" from another tab → import the editor diagram fresh
-    // (don't restore the previous arrangement). Otherwise restore the last graph.
-    if (forceImport) { importFromEditor(); onConsumed?.(); return; }
-    const saved = localStorage.getItem(LS_KEY);
-    if (saved) {
-      try { reset(JSON.parse(saved)); return; } catch (err) { console.error('graph restore failed:', err); }
-    }
-    importFromEditor();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => { if (model) localStorage.setItem(LS_KEY, JSON.stringify(model)); }, [model]);
+  const drawing = useEditorDrawing({
+    key: LS_KEY, text, model, show: reset, layout, setStatus, force: forceImport, onForced: onConsumed,
+  });
 
   const relayout = () => { if (model) reset(autoLayout(model, dirFor(model.type))); };
   const onAddNode = () => { if (model) reset(addNode(model, 'New', { id: uid('n'), x: 60, y: 60 })); };
   const applyToEditor = () => {
     if (!model) return;
-    onApply?.(serializeGraph(model, target));
+    const lossy = applyWarning(model);
+    if (lossy && !window.confirm(`${lossy}. Replace the Editor text?`)) {
+      setStatus?.('Not applied: the Editor is unchanged', 'warn');
+      return;
+    }
+    const source = serializeGraph(model, target);
+    onApply?.(source);
+    drawing.applied(source);
     setStatus?.(`Applied ${model.type} → ${target} to editor`, 'ok');
   };
   const exportImage = (kind) => {
@@ -101,11 +85,11 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
   return (
     <div className="graphview">
       <div className="convert-bar">
-        <button type="button" onClick={importFromEditor}>↻ Import from editor</button>
+        <button type="button" onClick={drawing.importFromEditor}>↻ Import from editor</button>
         <button type="button" onClick={onAddNode} disabled={!model}>+ Node</button>
         <button type="button" onClick={relayout} disabled={!model}>Auto-layout</button>
         <span className="badge ok">{model ? `${model.nodes.length} nodes · ${model.edges.length} edges` : '—'}</span>
-        {model && APPROX.has(model.type) && <span className="badge warn" title="Node-editing is best-effort for this type">approx</span>}
+        {model && APPROX.has(model.type) && <span className="badge warn" title="Apply to editor writes this type back as plain boxes and arrows">approx</span>}
         <span className="spacer" />
         <span className="hint">drag · connect via handles · dbl-click to rename/label · ⌫ delete</span>
         <button type="button" onClick={() => exportImage('png')} disabled={!model}>Export PNG</button>
@@ -122,6 +106,7 @@ export default function GraphView({ text, onApply, setStatus, forceImport, onCon
         <button type="button" onClick={() => downloadSource(target)} disabled={!model} title="Download diagram source">↓src</button>
         <button type="button" className="auto-btn" onClick={applyToEditor} disabled={!model}>Apply to editor →</button>
       </div>
+      <DrawingNote drawing={drawing} lossy={applyWarning(model)} />
       <div className="graph-host">
         {model
           ? <GraphCanvas colorMode={theme} model={model} resetKey={resetKey} onModel={setModel} exportRef={exportRef} />

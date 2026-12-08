@@ -76,10 +76,10 @@ export default async function readyAndFix() {
   await says('line 4: two arrows');
   pass(await dock.getByRole('button', { name: 'Fix', exact: true }).count() === 0, 'a clash of named arrows: the line, and no Fix');
 
-  // The old screen is gone.
+  // No second button for it: the Code tab itself takes the Editor's diagram.
   pass(await page.getByRole('button', { name: '→ Code', exact: true }).count() === 0, 'no → Code button');
   await button('Code').click();
-  await page.getByRole('button', { name: 'Generate ✦' }).waitFor();
-  pass(await page.getByRole('button', { name: 'Diagram → code' }).count() === 0, 'the Code tab is Code → diagram only');
+  await page.getByRole('button', { name: 'Diagram → code' }).waitFor();
+  pass(await page.getByRole('button', { name: 'Code → diagram' }).count() === 1, 'the Code tab goes both ways');
   await button('Editor').click();
 }

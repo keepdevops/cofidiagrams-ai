@@ -22,6 +22,8 @@ export default async function reviewFindings() {
   pass(recovered, 'the check recovers by itself once the bridge answers again');
 
   await button('Code').click();
+  await button('Code → diagram').click();
+  await button('Pasted code').click();
   const input = page.locator('.cm-content:visible').first();
   await input.click();
   await page.keyboard.press('ControlOrMeta+a');

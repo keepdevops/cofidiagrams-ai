@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './theme.css';
 import './styles.css';
 import './codeDock.css';
+import './codeViews.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

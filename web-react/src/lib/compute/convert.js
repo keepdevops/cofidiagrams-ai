@@ -16,7 +16,8 @@ export function detectPlantumlType(code) {
   if (/\bobject\s+\w/.test(t)) return 'object';
   if (/\busecase\b|\(\w[^)]*\)\s*(as|<--|-->)/.test(t)) return 'usecase';
   if (/\bclass\s+\w/.test(t)) return 'class';
-  if (/\[\*\]/.test(t) || /\bstate\s+\w/.test(t)) return 'state';
+  // `state X` counts only as a declaration, not as a word inside a label.
+  if (/\[\*\]/.test(t) || /(^|\n)\s*state\s+["\w]/.test(t)) return 'state';
   if (/(^|\n)\s*(start\b|stop\b|:.*;|if\s*\()/.test(t)) return 'activity';
   if (/(^|\n)\s*(participant|actor|database|boundary)\b/.test(t) || /\w\s*--?>\s*\w.*:/.test(t)) return 'sequence';
   if (/\[[^\]]+\]/.test(t) || /\bcomponent\b|\bpackage\b/.test(t)) return 'component';

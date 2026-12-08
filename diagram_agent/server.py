@@ -20,6 +20,8 @@ Stdlib only. Exposes:
   POST /api/site {text}                    -> {zip, pages, warnings}
                       (a state diagram as a clickable static site, base64 zip; no model)
   POST /api/code {source, language}        -> {code, filename, language, check, lean, warnings}
+  POST /api/code/draft {source, language}  -> {code, filename, language, checked: false, model}
+                      (any diagram: a model draft that nothing has checked)
   POST /api/code/check {source}            -> {ready, problem, warnings, waits_in, events, fixed}
   POST /api/code/step {source, state, event, answers}
                                             -> {path, actions, state, active, events} | {need} | {stuck}
@@ -147,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
             self._site(body["text"])
             return
         if route in code_routes.ROUTES:
-            self._send(*code_routes.handle(route, body, self.settings.lean_url, self._client_gone))
+            self._send(*code_routes.handle(route, body, self.settings, self._client_gone))
             return
         try:
             settings = self.settings

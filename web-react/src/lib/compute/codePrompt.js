@@ -3,9 +3,9 @@
 // No backend change: the description carries the code and the instruction, and the
 // existing generate + validate/guard loop produces a validated PlantUML diagram.
 
-import { LANGS } from './codeDetect.js';
+import { CODE_LANGS } from './codeDetect.js';
 
-const labelOf = Object.fromEntries(LANGS.map((l) => [l.id, l.label]));
+const labelOf = Object.fromEntries(CODE_LANGS.map((l) => [l.id, l.label]));
 
 // key -> { label, plantumlType (hint for generate), instruction }
 export const CODE_DIAGRAMS = [
@@ -41,7 +41,40 @@ export const CODE_DIAGRAMS = [
       'a component diagram of the modules/files/packages and their import or '
       + 'dependency relationships.',
   },
+  {
+    key: 'state', label: 'State', plantumlType: 'state',
+    instruction: 'a state diagram: the states it can be in, a [*] start, and one labelled arrow for each change of state.',
+  },
+  {
+    key: 'sequence', label: 'Sequence', plantumlType: 'sequence',
+    instruction: 'a sequence diagram: who takes part and the messages between them, in order.',
+  },
+  {
+    key: 'component', label: 'Component', plantumlType: 'component',
+    instruction: 'a component diagram: the parts of the system and what each one uses.',
+  },
+  {
+    key: 'er', label: 'ER', plantumlType: 'er',
+    instruction: 'an entity-relationship diagram: the entities, their attributes and the relationships between them.',
+  },
+  {
+    key: 'usecase', label: 'Use case', plantumlType: 'usecase',
+    instruction: 'a use case diagram: the actors and what each of them does.',
+  },
+  {
+    key: 'mindmap', label: 'Mind map', plantumlType: 'mindmap',
+    instruction: 'a mind map of its main ideas.',
+  },
 ];
+
+// The generate() description for another view of the diagram in the Editor.
+export function buildViewPrompt(source, key) {
+  return (
+    `The diagram below describes a system. Draw the same system as ${diagramFor(key).instruction}\n`
+    + 'Use the names in the diagram. Output only the new diagram.\n\n'
+    + source.trim()
+  );
+}
 
 export const diagramFor = (key) => CODE_DIAGRAMS.find((d) => d.key === key) || CODE_DIAGRAMS[0];
 

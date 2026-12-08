@@ -7,6 +7,16 @@ import { detectFormat } from './mdBlocks.js';
 import { detectPlantumlType, detectMermaidType } from './convert.js';
 import { emptyModel, nodeId } from './graphModel.js';
 import { isLean, leanToPlantuml } from './leanDiagram.js';
+import { isActivity, parseActivity } from './graphParseActivity.js';
+import { parseStarTree, parseMermaidMindmap, parseJsonTree, parseYamlTree } from './graphParseTree.js';
+
+// -down-> / -[#blue]-> / .up.> are the same arrow with a hint inside it. Names,
+// quoted text and labels are matched first so that nothing inside them changes.
+const HINTED = /("[^"]*"|\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|\|[^|]*\|| : .*$)|([<|*o}]*[-.=])(?:\[[#\w,;=]+\]|up|down|left|right|[udlr])+(?=[-.=]|>)/g;
+const plainArrow = (line) => line
+  .replace(HINTED, (all, kept, start) => kept ?? start)
+  // Mermaid `A -- text --> B` is `A -->|text| B`.
+  .replace(/^(\s*\w+(?:[[({]+[^\])}]*[\])}]+)?)\s+--\s+([^-|>][^|>]*?)\s+-->\s*/, '$1 -->|$2| ');
 
 const strip = (code) =>
   (code || '')
@@ -14,6 +24,7 @@ const strip = (code) =>
     .replace(/@end\w+.*\n?/i, '')
     .split('\n')
     .map((l) => l.replace(/^\s*'.*$/, '').trimEnd()) // drop puml line comments
+    .map(plainArrow)
     .filter((l) => l.trim() && !/^%%/.test(l.trim()) && !/^(skinparam|title|hide|scale|@|note|end note|left to right|top to bottom)/i.test(l.trim()));
 
 // A connector that joins two operands (longest, most-specific first).
@@ -22,7 +33,7 @@ const ARROW = '(?:<\\|--|--\\|>|\\|\\|--o\\{|\\}o--\\|\\||<\\.\\.|\\.\\.>|<--|--
 const OPND = '(\\[[^\\]]+\\]|"[^"]+"|\\w+(?:[\\[({]+[^\\]})]*[\\])}]+)?|\\([^)]+\\))';
 const EDGE_RE = new RegExp(`^${OPND}\\s*${ARROW}(?:\\|([^|]*)\\|)?\\s*${OPND}\\s*(?::\\s*(.*))?$`);
 
-const DECL_RE = /^(?:abstract\s+)?(component|node|rectangle|package|cloud|folder|frame|database|queue|artifact|card|class|state|object|usecase|participant|actor|entity|interface|boundary|control|collections)\s+("[^"]+"|\w+)(?:\s+as\s+(\w+))?/i;
+const DECL_RE = /^(?:abstract\s+)?(component|node|rectangle|package|cloud|folder|frame|database|queue|artifact|card|class|state|object|usecase|participant|actor|entity|interface|boundary|control|collections|circle)\s+("[^"]+"|\w+)(?:\s+as\s+(\w+))?/i;
 
 // Extract { id, label } from one operand token, or null.
 function operand(tok) {
@@ -134,25 +145,6 @@ function parseBoxArrow(code, format, type) {
   return model;
 }
 
-// Mindmap: '*'/'**' levels -> tree nodes + parent->child edges.
-function parseMindmap(code, format) {
-  const model = emptyModel(format, 'mindmap');
-  const stack = [];
-  for (const raw of strip(code)) {
-    const m = raw.trim().match(/^([*+-]+)\s*(.*)$/);
-    if (!m) continue;
-    const depth = m[1].length;
-    const label = m[2].replace(/^\(\(|\)\)$/g, '').trim();
-    const node = { id: `mm_${model.nodes.length}`, label, kind: 'box', x: 0, y: 0, w: 120, h: 44 };
-    model.nodes.push(node);
-    stack.length = depth - 1;
-    const parent = stack[depth - 2];
-    if (parent) model.edges.push({ id: `e${model.edges.length}`, source: parent.id, target: node.id, label: '', dashed: false });
-    stack[depth - 1] = node;
-  }
-  return model;
-}
-
 // Sequence: participants -> nodes; messages -> ordered edges (best-effort).
 function parseSequence(code, format) {
   const model = emptyModel(format, 'sequence');
@@ -175,13 +167,31 @@ function parseSequence(code, format) {
   return model;
 }
 
+// Diagrams with no boxes to move: why Graph and Designer can't show them.
+const NO_BOXES = [
+  [/^\s*@startgantt|^\s*gantt\b/im, 'a Gantt chart'], [/^\s*@startsalt|^\s*salt\s*$/im, 'a wireframe (salt)'],
+  [/^\s*@startmath|^\s*@startlatex/im, 'a formula'], [/^\s*pie\b/i, 'a pie chart'],
+  [/^\s*journey\b/i, 'a user journey'], [/^\s*gitGraph\b/i, 'a gitGraph history'],
+  [/^\s*(timeline|quadrantChart|xychart)/i, 'a chart'], [/^\s*@startditaa|^\s*ditaa\b/im, 'ASCII art (ditaa)'],
+  [/^\s*(robust|concise)\s+"/m, 'a timing diagram'],
+];
+
+export function graphProblem(source) {
+  const found = NO_BOXES.find(([re]) => re.test(source || ''));
+  return found ? `This is ${found[1]}: it has no boxes and arrows to edit here` : null;
+}
+
 // Top-level: detect format + type and dispatch.
 export function parseGraph(source) {
   // Lean state machines import as the state diagram they describe.
   if (isLean(source)) return parseGraph(leanToPlantuml(source).diagram);
   const text = source || '';
   const format = detectFormat(text) === 'mermaid' ? 'mermaid' : 'plantuml';
+  if (/@startjson\b/i.test(text)) return parseJsonTree(text);
+  if (/@startyaml\b/i.test(text)) return parseYamlTree(text);
+  if (/@startwbs\b/i.test(text)) return parseStarTree(text, 'wbs');
   let type = format === 'mermaid' ? detectMermaidType(text) : detectPlantumlType(text);
+  if (format === 'plantuml' && (type === 'activity' || type === 'sequence') && isActivity(text)) return parseActivity(text);
   // The `A --> B : label` heuristic over-claims sequence for box diagrams that
   // use bare aliases (e.g. our own serialized output). Only treat it as sequence
   // when there are real sequence signals.
@@ -193,7 +203,7 @@ export function parseGraph(source) {
     // A use case is `usecase X`, or `(X)` at a line start or right after an arrow.
     type = /(^|\n)\s*(usecase\b|\([^()\n]+\))|[->.]\s*\([^()\n]+\)/i.test(text) ? 'usecase' : 'component';
   }
-  if (type === 'mindmap') return parseMindmap(text, format);
+  if (type === 'mindmap') return format === 'mermaid' ? parseMermaidMindmap(text) : parseStarTree(text, 'mindmap');
   if (type === 'sequence') return parseSequence(text, format);
   return parseBoxArrow(text, format, type === 'flow' ? 'flow' : type);
 }

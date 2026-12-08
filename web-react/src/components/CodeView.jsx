@@ -1,117 +1,27 @@
-// "Code → diagram": paste source code (Python/C++/Rust/Go/Bash), auto-detect or
-// pick the language, choose a diagram type, and the local model generates a
-// validated PlantUML (or Mermaid) diagram. Switch the type and regenerate on the
-// same code. Reuses agentClient.generate + the validate/guard loop.
+// The Code tab, both ways. Both sides stay mounted, so pasted code and a draft
+// survive switching direction.
 
-import { useRef, useState } from 'react';
-import Split from './Split.jsx';
-import Editor from './Editor.jsx';
-import CodeEditor from './CodeEditor.jsx';
-import { LANGS, detectLanguage } from '../lib/compute/codeDetect.js';
-import { CODE_DIAGRAMS, diagramFor, buildCodePrompt } from '../lib/compute/codePrompt.js';
-import { generate } from '../lib/data/agentClient.js';
-import { plantumlToMermaid } from '../lib/compute/convert.js';
+import { useState } from 'react';
+import CodeFromDiagram from './CodeFromDiagram.jsx';
+import CodeToDiagram from './CodeToDiagram.jsx';
 
-const SAMPLE = `class Animal:
-    def __init__(self, name):
-        self.name = name
-    def speak(self):
-        raise NotImplementedError
+const DIRECTIONS = [['from', 'Diagram → code'], ['to', 'Code → diagram']];
 
-class Dog(Animal):
-    def speak(self):
-        return "woof"
-
-class Cat(Animal):
-    def speak(self):
-        return "meow"
-`;
-
-export default function CodeView({ onOpenInEditor, onOpenInGraph }) {
-  const [code, setCode] = useState(SAMPLE);
-  const [langSel, setLangSel] = useState('auto');
-  const [dtype, setDtype] = useState('class');
-  const [fmt, setFmt] = useState('plantuml');
-  const [out, setOut] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState({ text: 'Paste code, pick a diagram type, Generate ✦', kind: 'info' });
-  const abortRef = useRef(null);
-
-  const lang = langSel === 'auto' ? detectLanguage(code) : langSel;
-  const say = (text, kind = 'info') => setStatus({ text, kind });
-
-  const runGenerate = async () => {
-    if (!code.trim()) { say('Paste some code first', 'warn'); return; }
-    setBusy(true);
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const d = diagramFor(dtype);
-    say(`Generating ${d.label} from ${lang} with the local model… (local models can be slow)`, 'info');
-    try {
-      const t = await generate(buildCodePrompt(code, lang, dtype), d.plantumlType, controller.signal);
-      let diagram = t.diagram || '';
-      if (fmt === 'mermaid' && diagram) diagram = plantumlToMermaid(diagram);
-      setOut(diagram);
-      say(t.note || (t.ok ? `Generated ${d.label}.` : 'Best effort.'), t.ok ? 'ok' : 'warn');
-    } catch (err) {
-      if (err.name === 'AbortError') { say('Cancelled', 'warn'); }
-      else { console.error('code generate failed:', err); say(`Error: ${err.message}`, 'error'); }
-    } finally {
-      setBusy(false);
-      abortRef.current = null;
-    }
-  };
-  const cancel = () => abortRef.current?.abort();
-
+export default function CodeView({ text, active, onOpenInEditor, onOpenInGraph }) {
+  const [direction, setDirection] = useState('from');
+  const shown = (id) => ({ display: direction === id ? 'contents' : 'none' });
   return (
-    <div className="convert">
-      <div className="convert-bar">
-        <span className="badge ok">lang: {lang}{langSel === 'auto' ? ' (auto)' : ''}</span>
-        <label>
-          Language
-          <select value={langSel} onChange={(e) => setLangSel(e.target.value)}>
-            <option value="auto">auto-detect</option>
-            {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-          </select>
-        </label>
-        <label>
-          Diagram
-          <select value={dtype} onChange={(e) => setDtype(e.target.value)}>
-            {CODE_DIAGRAMS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-          </select>
-        </label>
-        <label>
-          as
-          <select value={fmt} onChange={(e) => setFmt(e.target.value)}>
-            <option value="plantuml">PlantUML</option>
-            <option value="mermaid">Mermaid</option>
-          </select>
-        </label>
-        <span className="spacer" />
-        <button type="button" className="auto-btn" onClick={runGenerate} disabled={busy}>Generate ✦</button>
-        {busy && <button type="button" onClick={cancel}>Stop</button>}
+    <div className="codeview">
+      <div className="code-direction">
+        <div className="seg" role="group" aria-label="Direction">
+          {DIRECTIONS.map(([id, label]) => (
+            <button key={id} type="button" className={direction === id ? 'on' : ''} aria-pressed={direction === id}
+              onClick={() => setDirection(id)}>{label}</button>
+          ))}
+        </div>
       </div>
-
-      <div className="convert-cols">
-        <Split storageKey="plantuml-editor.code-split">
-          <div className="convert-col">
-            <div className="convert-col-head">Code ({lang})</div>
-            <div className="convert-edit"><CodeEditor value={code} onChange={setCode} lang={lang} /></div>
-          </div>
-          <div className="convert-col">
-            <div className="convert-col-head">
-              Diagram
-              <span className="spacer" />
-              <button type="button" className="link" disabled={!out} onClick={() => navigator.clipboard?.writeText(out)}>Copy</button>
-              <button type="button" className="link" disabled={!out} onClick={() => onOpenInGraph?.(out)}>Open in graph →</button>
-              <button type="button" className="link" disabled={!out} onClick={() => onOpenInEditor(out)}>Open in editor →</button>
-            </div>
-            <div className="convert-edit"><Editor value={out} onChange={setOut} /></div>
-          </div>
-        </Split>
-      </div>
-
-      <footer className="statusbar" data-kind={status.kind}>{status.text}</footer>
+      <div style={shown('from')}><CodeFromDiagram text={text} active={active && direction === 'from'} /></div>
+      <div style={shown('to')}><CodeToDiagram text={text} onOpenInEditor={onOpenInEditor} onOpenInGraph={onOpenInGraph} /></div>
     </div>
   );
 }

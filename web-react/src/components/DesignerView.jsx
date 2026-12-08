@@ -8,11 +8,13 @@ import { useTheme } from '../hooks/useTheme.js';
 import DesignerCanvas from './DesignerCanvas.jsx';
 import Palette from './Palette.jsx';
 import Inspector from './Inspector.jsx';
-import { parseGraph } from '../lib/compute/graphParse.js';
 import { serializeGraph } from '../lib/compute/graphSerialize.js';
 import { autoLayout } from '../lib/compute/graphLayout.js';
 import { addNode, removeNode, removeEdge, groupNodes, ungroupNode, isContainer, uid } from '../lib/compute/graphModel.js';
 import { openJsonFile, saveJsonFile } from '../lib/data/jsonFile.js';
+import useEditorDrawing from '../hooks/useEditorDrawing.js';
+import DrawingNote from './DrawingNote.jsx';
+import { applyWarning } from '../lib/compute/follow.js';
 
 const LS_KEY = 'plantuml-editor.designer';
 const HIST_MAX = 60;
@@ -31,9 +33,7 @@ export default function DesignerView({ text, onApply, setStatus }) {
   const handleRef = useRef(null);
   const modelRef = useRef(null);
   const hist = useRef({ stack: [], idx: -1 });
-  const textRef = useRef(text);
   modelRef.current = model;
-  textRef.current = text;
 
   const syncHist = () => { const h = hist.current; setCanUndo(h.idx > 0); setCanRedo(h.idx < h.stack.length - 1); };
 
@@ -64,26 +64,7 @@ export default function DesignerView({ text, onApply, setStatus }) {
   const undo = useCallback(() => { const h = hist.current; if (h.idx > 0) stepTo(h.idx - 1); }, [stepTo]);
   const redo = useCallback(() => { const h = hist.current; if (h.idx < h.stack.length - 1) stepTo(h.idx + 1); }, [stepTo]);
 
-  const importFromEditor = useCallback(() => {
-    const src = textRef.current || '';
-    if (!src.trim()) { setStatus?.('Editor is empty — nothing to import', 'warn'); return; }
-    try {
-      const m = autoLayout(parseGraph(src));
-      setBaseline(m);
-      setStatus?.(`Imported ${m.nodes.length} nodes, ${m.edges.length} edges`, 'ok');
-    } catch (err) {
-      console.error('designer import failed:', err);
-      setStatus?.(`Import failed: ${err.message}`, 'error');
-    }
-  }, [setBaseline, setStatus]);
-
-  useEffect(() => {
-    const saved = localStorage.getItem(LS_KEY);
-    if (saved) { try { setBaseline(JSON.parse(saved)); return; } catch (err) { console.error(err); } }
-    importFromEditor();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => { if (model) localStorage.setItem(LS_KEY, JSON.stringify(model)); }, [model]);
+  const drawing = useEditorDrawing({ key: LS_KEY, text, model, show: setBaseline, layout: autoLayout, setStatus });
 
   // Undo/redo keyboard shortcuts (DesignerView is mounted only on its tab).
   useEffect(() => {
@@ -149,7 +130,14 @@ export default function DesignerView({ text, onApply, setStatus }) {
 
   const applyToEditor = () => {
     if (!model) return;
-    onApply?.(serializeGraph(model, target));
+    const lossy = applyWarning(model);
+    if (lossy && !window.confirm(`${lossy}. Replace the Editor text?`)) {
+      setStatus?.('Not applied: the Editor is unchanged', 'warn');
+      return;
+    }
+    const source = serializeGraph(model, target);
+    onApply?.(source);
+    drawing.applied(source);
     setStatus?.(`Applied → ${target} to editor`, 'ok');
   };
   const exportImage = (k) => exportRef.current?.[k === 'png' ? 'toPng' : 'toSvg']?.();
@@ -173,7 +161,7 @@ export default function DesignerView({ text, onApply, setStatus }) {
   return (
     <div className="designer">
       <div className="convert-bar">
-        <button type="button" onClick={importFromEditor}>↻ Import</button>
+        <button type="button" onClick={drawing.importFromEditor}>↻ Import</button>
         <button type="button" onClick={undo} disabled={!canUndo} title="Undo (⌘Z)">↶</button>
         <button type="button" onClick={redo} disabled={!canRedo} title="Redo (⌘⇧Z)">↷</button>
         <button type="button" onClick={() => model && commit(autoLayout(modelRef.current))} disabled={!model}>Auto-layout</button>
@@ -193,6 +181,7 @@ export default function DesignerView({ text, onApply, setStatus }) {
         </label>
         <button type="button" className="auto-btn" onClick={applyToEditor} disabled={!model}>Apply to editor →</button>
       </div>
+      <DrawingNote drawing={drawing} lossy={applyWarning(model)} />
       <div className="designer-body">
         <Palette />
         <div className="designer-stage">

@@ -12,6 +12,7 @@ export async function langExtension(lang) {
       const { shell } = await import('@codemirror/legacy-modes/mode/shell');
       return StreamLanguage.define(shell);
     }
+    case 'lean': return []; // no Lean highlighter is bundled
     case 'python':
     default: return (await import('@codemirror/lang-python')).python();
   }

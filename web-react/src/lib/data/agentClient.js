@@ -79,6 +79,10 @@ export const site = (text) => post('/api/site', { text });
 export const codeFromState = (source, language, signal) =>
   post('/api/code', { source, language }, signal);
 
+// POST /api/code/draft -> { code, filename, language, checked: false, model }.
+export const draftFromDiagram = (source, language, signal) =>
+  post('/api/code/draft', { source, language }, signal);
+
 // POST /api/code/check -> { ready, problem, warnings, waits_in, events, fixed }.
 export const checkState = (source, signal) => post('/api/code/check', { source }, signal);
 
