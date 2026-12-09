@@ -80,11 +80,17 @@ run_mode() {  # mode  "compose args..."
 # --- Remember a stack that is already running, so it can be put back. -------
 ORIG_ARGS=""
 detect_running_stack() {
-  local cid files profiles=""
-  cid="$(docker compose ps -q --status running 2>/dev/null | head -1)"
-  [ -n "$cid" ] || return 0
-  files="$(docker inspect "$cid" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}')"
-  for f in ${files//,/ }; do ORIG_ARGS+=" -f $f"; done
+  local cids cid files profiles=""
+  cids="$(docker compose ps -q --status running 2>/dev/null)"
+  [ -n "$cids" ] || return 0
+  # Containers can be started with different files (lean-host.yml publishes only
+  # the Lean port), so take every container's, each file once.
+  for cid in $cids; do
+    files="$(docker inspect "$cid" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}')"
+    for f in ${files//,/ }; do
+      case "$ORIG_ARGS " in *" -f $f "*) ;; *) ORIG_ARGS+=" -f $f" ;; esac
+    done
+  done
   local svcs; svcs="$(docker compose ps --status running --format '{{.Service}}' 2>/dev/null)"
   grep -qx render <<<"$svcs" && profiles+=" --profile render-server"
   grep -qx matrix-safe <<<"$svcs" && profiles+=" --profile matrix-safe"
