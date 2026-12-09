@@ -1,6 +1,6 @@
 // "Fix with AI ✦" for the Lean output: the bridge loops model → guards → Lean
 // (POST /api/lean/fix) until Lean proves every theorem, or gives up. On success
-// the fixed file replaces the output and is re-checked so the ✅/❌ rows are
+// the fixed file replaces the output and is re-checked so the ✓/✕ rows are
 // current; on failure the output is left exactly as it was and the remaining
 // errors are listed (with the closest draft offered, never applied silently).
 

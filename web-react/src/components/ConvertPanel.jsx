@@ -6,7 +6,7 @@
 //  - Auto ✦: one-click "convert the whole .md to diagrams + code"
 //  - State → Lean 4: export a state diagram as Lean 4 with checkable theorems
 //    (done by the bridge, no model); warnings list properties that don't hold;
-//    Check with Lean compiles it via the lean service and shows ✅/❌ per theorem
+//    Check with Lean compiles it via the lean service and shows ✓/✕ per theorem
 //  - Activity → State (AI): flowchart -> state diagram (model) -> Lean, one click;
 //    the Editor's Lean ✦ button starts here with the editor's diagram
 // Deterministic where possible; the model handles generation/AI conversion.
@@ -209,7 +209,7 @@ export default function ConvertPanel({ onOpenInEditor, server, leanRequest = nul
         <div className="convert-progress">
           {progress.map((p, i) => (
             <div key={i} className={`agent-log-row ${p.ok ? 'ok' : 'warn'}`}>
-              {p.n}/{p.total} {p.ok ? '✅' : '❌'} {p.description.slice(0, 90)}
+              {p.n}/{p.total} {p.ok ? '✓' : '✕'} {p.description.slice(0, 90)}
             </div>
           ))}
         </div>

@@ -25,10 +25,10 @@ export function useAgent({ applyDiagram, setStatus }) {
     (t) => {
       for (const a of t.attempts || []) {
         if (a.ok) {
-          append(`attempt ${a.iteration}: ✅ valid`, 'ok');
+          append(`attempt ${a.iteration}: ✓ valid`, 'ok');
         } else {
           const where = a.error_line ? ` (line ${a.error_line})` : '';
-          append(`attempt ${a.iteration}: ❌ ${a.error || 'invalid'}${where}`, 'warn');
+          append(`attempt ${a.iteration}: ✕ ${a.error || 'invalid'}${where}`, 'warn');
         }
       }
       const note = t.note || (t.ok ? 'Done.' : 'Best effort.');

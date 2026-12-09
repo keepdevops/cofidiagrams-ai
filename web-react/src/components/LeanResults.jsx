@@ -9,9 +9,9 @@ import LeanFix from './LeanFix.jsx';
 const firstLine = (s) => (s || '').split('\n')[0];
 
 function theoremRow(t) {
-  if (t.ok === true) return { cls: 'ok', text: `✅ ${t.name} — proved` };
-  if (t.ok === false) return { cls: 'err', text: `❌ ${t.name} (line ${t.line}) — ${firstLine(t.message)}` };
-  return { cls: 'warn', text: `⏳ ${t.name} — no verdict (Lean timed out)` };
+  if (t.ok === true) return { cls: 'ok', text: `✓ ${t.name} — proved` };
+  if (t.ok === false) return { cls: 'err', text: `✕ ${t.name} (line ${t.line}) — ${firstLine(t.message)}` };
+  return { cls: 'warn', text: `▲ ${t.name} — no verdict (Lean timed out)` };
 }
 
 export default function LeanResults({ warnings, fixes = [], check, text, busy, onApplyFix }) {
@@ -23,11 +23,11 @@ export default function LeanResults({ warnings, fixes = [], check, text, busy, o
     const helpers = thms.filter((t) => t.helper);
     rows.push(...thms.filter((t) => !t.helper || t.ok !== true).map(theoremRow));
     const okHelpers = helpers.filter((t) => t.ok === true).length;
-    if (okHelpers) rows.push({ cls: 'ok', text: `✅ ${okHelpers} supporting lemma(s) for your "never" properties — proved` });
+    if (okHelpers) rows.push({ cls: 'ok', text: `✓ ${okHelpers} supporting lemma(s) for your "never" properties — proved` });
     const inTheorem = (m) => (check.theorems || []).some((t) => t.ok === false && t.message === m.message);
     (check.messages || [])
       .filter((m) => m.severity === 'error' && !inTheorem(m))
-      .forEach((m) => rows.push({ cls: 'err', text: `❌ ${m.line ? `line ${m.line}: ` : ''}${firstLine(m.message)}` }));
+      .forEach((m) => rows.push({ cls: 'err', text: `✕ ${m.line ? `line ${m.line}: ` : ''}${firstLine(m.message)}` }));
   }
   if (!rows.length) return null;
   return (

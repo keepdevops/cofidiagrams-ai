@@ -83,20 +83,20 @@ async function runCheck(page) {
 async function checkScenarios(page, setCheckerDown) {
   const good = await runCheck(page);
   check(good.kind === 'ok' && /proved all/.test(good.status), `check status: ${good.status}`);
-  check(good.rows.length > 0 && good.rows.every((r) => r.startsWith('✅')), `every theorem ✅: ${good.rows.join(' | ')}`);
+  check(good.rows.length > 0 && good.rows.every((r) => r.startsWith('✓')), `every theorem ✅: ${good.rows.join(' | ')}`);
 
   await page.locator('.convert-col:has(.convert-col-head:has-text("Output")) .cm-content').click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.insertText(BROKEN);
   await page.waitForTimeout(150);
   const stale = await leanRows(page);
-  check(stale.some((r) => /edited since the last check/.test(r)) && !stale.some((r) => r.startsWith('✅')),
+  check(stale.some((r) => /edited since the last check/.test(r)) && !stale.some((r) => r.startsWith('✓')),
     'editing the output marks the last check stale');
 
   const bad = await runCheck(page);
   const brokenRow = bad.rows.find((r) => r.includes('broken'));
   check(bad.kind === 'error' && /failed/.test(bad.status), `failing check status: ${bad.status}`);
-  check(/^❌ broken \(line \d+\)/.test(brokenRow || ''), `broken theorem ❌ with its line: ${brokenRow}`);
+  check(/^✕ broken \(line \d+\)/.test(brokenRow || ''), `broken theorem ❌ with its line: ${brokenRow}`);
 
   if (setCheckerDown) {
     setCheckerDown(true);
@@ -241,8 +241,8 @@ if (LIVE) {
     `failing property warned with its counterexample: ${mine.warnings.join(' | ')}`);
   const res = await runCheck(page);
   check(res.kind === 'ok', `check status: ${res.status}`);
-  check(res.rows.some((r) => r.startsWith('✅ from_broadcasting_never_off')), 'your never-property proved ✅');
-  check(res.rows.some((r) => /supporting lemma/.test(r)) && !res.rows.some((r) => /^✅ (stays|avoids|mem_all)/.test(r)),
+  check(res.rows.some((r) => r.startsWith('✓ from_broadcasting_never_off')), 'your never-property proved ✅');
+  check(res.rows.some((r) => /supporting lemma/.test(r)) && !res.rows.some((r) => /^✓ (stays|avoids|mem_all)/.test(r)),
     `helper lemmas folded into one row: ${res.rows.join(' | ')}`);
   await page.close();
   await ctx.close();

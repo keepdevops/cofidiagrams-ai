@@ -2,7 +2,7 @@
 // simulated (Machado 2009, full severity), stay readable on their panel, and not
 // be a green or a red. Run: node test/colorSafe.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
 const block = (selector) => css.slice(css.indexOf(`${selector} {`), css.indexOf('\n}', css.indexOf(`${selector} {`)));
@@ -60,4 +60,13 @@ for (const selector of [':root', ':root.theme-light']) {
     assert.ok(distance(t['--color-card-source'], t['--color-card-error'], kind) >= 40, `error box colors too close under ${kind}`);
   }
 }
+// Emoji marks carry their own green and red and ignore the theme: the app writes
+// the plain ✓ ✕ ▲ characters, which take the safe colors above.
+const src = new URL('../src/', import.meta.url);
+const painted = readdirSync(src, { recursive: true })
+  .filter((f) => /\.(js|jsx|css)$/.test(f))
+  .flatMap((f) => readFileSync(new URL(f, src), 'utf8').split('\n')
+    .map((line, i) => (/[\u2705\u274c\u2714\u2716\u{1f7e2}\u{1f534}]/u.test(line) ? `${f}:${i + 1}` : null))
+    .filter(Boolean));
+assert.deepEqual(painted, [], 'red / green emoji in the app');
 console.log('✅ status colors are safe for red-green color blindness');
