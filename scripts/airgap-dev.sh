@@ -41,6 +41,9 @@ kill_port() {
 # 1. Local PlantUML renderer (reuse if already running, else start it).
 if [ "$(docker inspect -f '{{.State.Running}}' "$RENDER_NAME" 2>/dev/null)" = "true" ]; then
   log "Local renderer already running: $RENDER_NAME ($RENDER_URL)"
+  # A container from an older run of this script has no restart policy yet.
+  docker update --restart unless-stopped "$RENDER_NAME" >/dev/null \
+    || warn "Could not set the restart policy on $RENDER_NAME; it will stay down if it dies."
 else
   docker rm -f "$RENDER_NAME" >/dev/null 2>&1 || true
   log "Starting local PlantUML renderer ($RENDER_IMAGE) on $RENDER_URL ..."
