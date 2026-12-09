@@ -90,7 +90,7 @@ await test('a model that copies the diagram is asked again from plain facts, the
     return route.fulfill({ json: { ok: false, diagram: MIXED, note: 'Still invalid' } });
   });
   await open(MIXED);
-  await draw('Sequence');
+  await draw('ER');
   await button('Generate ✦').click();
   await status.filter({ hasText: 'copied your diagram' }).waitFor({ timeout: 10000 });
   assert.equal(await status.getAttribute('data-kind'), 'error');

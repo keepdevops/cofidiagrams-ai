@@ -1,11 +1,12 @@
 // Views that can be drawn straight from a diagram's boxes and arrows, with no
-// model: control flow (every state and arrow), module structure (the outer
-// blocks) and call graph (what leads to what, flat).
+// model. Class, ER and use case need fields, entities or actors the arrows do
+// not hold, so those are left to the model (and checked, see draftCheck.js).
 
 import { parseGraph } from './graphParse.js';
 import { detectFormat } from './mdBlocks.js';
+import { sequence, mindmap, mermaidId } from './stateViewsExtra.js';
 
-export const DIRECT_VIEWS = ['controlflow', 'modules', 'callgraph'];
+export const DIRECT_VIEWS = ['controlflow', 'modules', 'callgraph', 'component', 'state', 'sequence', 'mindmap'];
 
 const alias = (id) => String(id).replace(/[^\w]/g, '_') || 'n';
 const text = (s) => String(s).replace(/"/g, "'").replace(/\\n/g, '<br/>'); // Mermaid only breaks lines on <br/>
@@ -82,25 +83,29 @@ export function stateView(source, view, target = 'plantuml') {
   if (!DIRECT_VIEWS.includes(view) || !source.trim()) return null;
   const graph = read(source);
   if (!graph.model.nodes.length) return null;
+  const mermaid = target === 'mermaid' || (target === 'same' && detectFormat(source) === 'mermaid');
+  if (view === 'sequence') return sequence(graph, mermaid);
+  if (view === 'mindmap') return mindmap(graph, mermaid);
   const pick = { modules: blocks, callgraph: calls }[view] || (() => ({ shown: () => true, edges: graph.model.edges }));
   const { shown, edges, flat } = pick(graph);
   if (!edges.length && view === 'callgraph') return null;
-  const mermaid = target === 'mermaid' || (target === 'same' && detectFormat(source) === 'mermaid');
   const out = mermaid ? ['flowchart TD'] : ['@startuml'];
 
+  const word = { component: 'component', state: 'state', callgraph: 'component' }[view] || 'rectangle';
+  const asState = view === 'state' && !mermaid; // a state diagram draws its own [*]
   const declare = (n, indent) => {
     const inner = flat ? [] : (graph.kids.get(n.id) || []).filter(shown);
-    const box = flat ? 'component' : 'rectangle';
-    const id = alias(n.id);
+    const id = mermaid ? mermaidId(n.id) : alias(n.id);
     if (mermaid) {
       if (inner.length) {
         out.push(`${indent}subgraph ${id}["${text(n.label)}"]`);
         inner.forEach((c) => declare(c, `${indent}  `));
         out.push(`${indent}end`);
       } else out.push(n.pseudo ? `${indent}${id}(("${n.pseudo}"))` : `${indent}${id}["${text(n.label)}"]`);
-    } else if (n.pseudo) out.push(`${indent}circle "${n.pseudo}" as ${id}`);
+    } else if (n.pseudo && asState) return;
+    else if (n.pseudo) out.push(`${indent}circle "${n.pseudo}" as ${id}`);
     else {
-      out.push(`${indent}${box} "${n.label.replace(/"/g, "'")}" as ${id}${inner.length ? ' {' : ''}`);
+      out.push(`${indent}${word} "${n.label.replace(/"/g, "'")}" as ${id}${inner.length ? ' {' : ''}`);
       if (inner.length) {
         inner.forEach((c) => declare(c, `${indent}  `));
         out.push(`${indent}}`);
@@ -109,7 +114,11 @@ export function stateView(source, view, target = 'plantuml') {
   };
   (flat ? graph.model.nodes : graph.kids.get('') || []).filter(shown).forEach((n) => declare(n, mermaid ? '  ' : ''));
   for (const e of edges) {
-    const [a, b] = [alias(e.source), alias(e.target)];
+    const end = (id) => {
+      if (asState && graph.byId.get(id)?.pseudo) return '[*]';
+      return mermaid ? mermaidId(id) : alias(id);
+    };
+    const [a, b] = [end(e.source), end(e.target)];
     if (mermaid) out.push(`  ${a} -->${e.label ? `|"${text(e.label)}"|` : ''} ${b}`);
     else out.push(`${a} --> ${b}${e.label ? ` : ${e.label}` : ''}`);
   }

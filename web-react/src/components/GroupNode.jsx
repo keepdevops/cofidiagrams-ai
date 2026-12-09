@@ -2,6 +2,7 @@
 // inline-editable header label. Children render on top and move with it.
 
 import { useEffect, useRef, useState } from 'react';
+import { Handle, Position } from '@xyflow/react';
 
 export default function GroupNode({ id, data, selected }) {
   const [editing, setEditing] = useState(false);
@@ -20,6 +21,7 @@ export default function GroupNode({ id, data, selected }) {
 
   return (
     <div className={`group-node${selected ? ' selected' : ''}`} style={data.color ? { borderColor: data.color } : undefined}>
+      <Handle type="target" position={Position.Top} />
       <div className="group-header" onDoubleClick={(e) => { e.stopPropagation(); setEditing(true); }}>
         {editing ? (
           <input
@@ -36,6 +38,7 @@ export default function GroupNode({ id, data, selected }) {
           <span>{data.label}</span>
         )}
       </div>
+      <Handle type="source" position={Position.Bottom} />
     </div>
   );
 }

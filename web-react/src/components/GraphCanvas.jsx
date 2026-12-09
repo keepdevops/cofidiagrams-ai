@@ -15,20 +15,28 @@ import '@xyflow/react/dist/style.css';
 import { toReactFlow, uid } from '../lib/compute/graphModel.js';
 import { themeToken } from '../lib/data/themeStore.js';
 import EditableNode from './EditableNode.jsx';
+import GroupNode from './GroupNode.jsx';
 import EditableEdge from './EditableEdge.jsx';
 
-const nodeTypes = { editable: EditableNode };
+const nodeTypes = { editable: EditableNode, group: GroupNode };
 const edgeTypes = { editable: EditableEdge };
 const PAD = 40;
 
 function rfToModel(base, nodes, edges) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  // React Flow places a child relative to its group; the model keeps absolute places.
+  const place = (n) => {
+    const parent = byId.has(n.parentId) ? place(byId.get(n.parentId)) : { x: 0, y: 0 };
+    return { x: n.position.x + parent.x, y: n.position.y + parent.y };
+  };
   return {
     ...base,
     nodes: nodes.map((n) => ({
       id: n.id, label: n.data.label, kind: n.data.kind || 'box',
-      x: Math.round(n.position.x), y: Math.round(n.position.y),
-      w: Math.round(n.measured?.width || n.width || 140),
-      h: Math.round(n.measured?.height || n.height || 44),
+      parent: n.parentId || undefined,
+      x: Math.round(place(n).x), y: Math.round(place(n).y),
+      w: Math.round(n.measured?.width || n.width || n.style?.width || 140),
+      h: Math.round(n.measured?.height || n.height || n.style?.height || 44),
     })),
     edges: edges.map((e) => ({
       id: e.id, source: e.source, target: e.target,

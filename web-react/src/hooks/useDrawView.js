@@ -3,11 +3,12 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { codeSource } from '../lib/compute/codeSource.js';
-import { diagramFor, buildCodePrompt, buildViewPrompt, buildOutlinePrompt, isEcho } from '../lib/compute/codePrompt.js';
+import { diagramFor, buildCodePrompt, buildViewPrompt, buildOutlinePrompt } from '../lib/compute/codePrompt.js';
 import { stateView, ownView } from '../lib/compute/stateViews.js';
 import { detectFormat } from '../lib/compute/mdBlocks.js';
 import { plantumlToMermaid } from '../lib/compute/convert.js';
-import { generate } from '../lib/data/agentClient.js';
+import { draftView } from '../lib/data/viewDraft.js';
+import { describeCheck } from '../lib/compute/draftCheck.js';
 
 const say = (text, kind = 'info') => ({ text, kind });
 
@@ -31,8 +32,7 @@ export default function useDrawView({ origin, text, code, lang, view, format }) 
 
   const direct = useMemo(() => {
     if (own !== null) return own;
-    // Module structure and control flow read a state diagram; a call graph also reads components.
-    const boxes = view === 'callgraph' && /component/.test(editor.label);
+    const boxes = /component/.test(editor.label);
     if (!fromEditor || (editor.kind !== 'state' && !boxes)) return null;
     try {
       return stateView(editor.source, view, format);
@@ -51,28 +51,30 @@ export default function useDrawView({ origin, text, code, lang, view, format }) 
     setResult({ key, diagram: '', status: say(`The local model is drawing the ${label} view… (this can take a minute)`) });
     try {
       const d = diagramFor(view);
-      const prompt = fromEditor ? buildViewPrompt(input, view) : buildCodePrompt(input, lang, view);
-      let reply = await generate(prompt, d.plantumlType, controller.signal);
+      // Shown a state or component diagram, the model copies its syntax and the
+      // result rarely renders; the same facts in words do much better.
+      const facts = fromEditor && (editor.kind === 'state' || /component/.test(editor.label))
+        ? buildOutlinePrompt(input, view) : null;
+      const prompt = facts || (fromEditor ? buildViewPrompt(input, view) : buildCodePrompt(input, lang, view));
+      const got = await draftView({
+        prompt, input, fromEditor, view, type: d.plantumlType, signal: controller.signal,
+        onNote: (note) => { if (abortRef.current === controller) setResult({ key, diagram: '', status: say(note) }); },
+      });
       if (abortRef.current !== controller) return;
-      if (fromEditor && isEcho(input, reply.diagram || '')) {
-        const outline = buildOutlinePrompt(input, view);
-        if (outline) {
-          setResult({ key, diagram: '', status: say('The model copied your diagram; asking again from its arrows…') });
-          reply = await generate(outline, d.plantumlType, controller.signal);
-          if (abortRef.current !== controller) return;
-        }
-        if (isEcho(input, reply.diagram || '')) {
-          console.error(`the model returned the Editor diagram as its ${label} view`);
-          setResult({ key, diagram: '', status: say(`The model copied your diagram instead of drawing a ${label} view.`, 'error') });
-          return;
-        }
+      if (got.copied) {
+        console.error(`the model returned the Editor diagram as its ${label} view`);
+        setResult({ key, diagram: '', status: say(`The model copied your diagram instead of drawing a ${label} view.`, 'error') });
+        return;
       }
+      const { reply, check } = got;
       let diagram = reply.diagram || '';
       if (format === 'mermaid' && diagram) diagram = plantumlToMermaid(diagram);
-      let status = say(reply.note || (reply.ok ? `Generated ${label}.` : 'Best effort.'), reply.ok ? 'ok' : 'warn');
-      if (fromEditor && diagram) {
-        status = say(`Unchecked draft: the model may have invented names or steps that your diagram does not have.${
-          reply.ok ? '' : ' It does not render cleanly either.'}`, 'warn');
+      let status = say(reply.note || 'The model returned no diagram.', 'error');
+      if (diagram) {
+        const found = describeCheck(check);
+        if (!reply.ok) status = say(`Unchecked draft that does not render: do not rely on it. ${found.text}`, 'error');
+        // Passing the check is not being checked: every model draft keeps the ▲.
+        else status = say(`Unchecked draft: ${found.text}`, 'warn');
       }
       setResult({ key, diagram, status });
     } catch (err) {
@@ -91,12 +93,20 @@ export default function useDrawView({ origin, text, code, lang, view, format }) 
   let status = current?.status;
   if (direct !== null && !(result?.key === key && result.edited)) {
     diagram = direct;
-    if (own !== null) status = say(`Your diagram shown as a ${label} diagram: no model needed.`, 'info');
+    if (own !== null) {
+      const left = view === 'component' && /state syntax/.test(editor.label)
+        ? editor.source.split('\n').length - own.split('\n').length : 0;
+      status = say(`Your diagram shown as a ${label} diagram: no model needed.${
+        left > 0 ? ` ${left} line(s) only a state diagram understands ([*] arrows and descriptions) are left out.` : ''}`, 'info');
+    }
     else if (view === 'callgraph') {
       status = say('Call graph drawn from your arrows, no model: an arrow means “leads to”, not a function call. '
         + 'Nesting is flattened, and state descriptions and notes are left out.', 'info');
     } else {
-      status = say(`${label} drawn straight from your state diagram: the same names and arrows, no model. State descriptions and notes are not carried over.`, 'ok');
+      const how = { sequence: ' Each arrow is a message, in the order written, which may not be the order things happen.',
+        mindmap: ' It shows what is inside what; arrows are not part of a mind map.' }[view] || '';
+      status = say(`${label} drawn straight from your ${editor.kind === 'state' ? 'state diagram' : 'diagram'}: the same names, no model.${how} Descriptions and notes are not carried over.`,
+        how ? 'info' : 'ok');
     }
   } else if (!status) {
     if (!fromEditor) status = say('Paste code, pick a diagram type, Generate ✦');

@@ -1,0 +1,13 @@
+@startuml
+component "Ethernet Autoconnect" as autoconnect
+component "Ethernet & Wi-Fi Hotspot Up" as hotspot
+component "Pre-Start Delay" as delay
+component "Stabilization Delay" as stabilization
+component "BIOS Auto Power-On" as bios
+component "Ubuntu 26.04 Headless Boot" as boot
+component "Application & Alert Recovery" as recovery
+bios --> boot : State After G3 = S0 State
+autoconnect --> hotspot : nmcli AutoHotspot
+delay --> recovery : Launch /opt/vid_compute/vid_compute
+stabilization --> send_email : Verify active state
+@enduml

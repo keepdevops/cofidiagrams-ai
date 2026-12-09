@@ -69,8 +69,9 @@ export const CODE_DIAGRAMS = [
 ];
 
 // Whether the model only handed the diagram back (perhaps with other keywords).
+const KEYWORD = /^(state|rectangle|component|class|entity|usecase|object|node|package|interface|participant|card)\s+/;
 export function isEcho(source, reply) {
-  const lines = (s) => s.split('\n').map((l) => l.trim().replace(/^(state|rectangle|component)\s+/, '').replace(/\s+/g, ' '))
+  const lines = (s) => s.split('\n').map((l) => l.trim().replace(KEYWORD, '').replace(/\s+/g, ' '))
     .filter((l) => l && l !== '}' && !l.startsWith('@'));
   const given = new Set(lines(source));
   const got = lines(reply);

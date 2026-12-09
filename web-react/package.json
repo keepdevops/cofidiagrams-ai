@@ -33,7 +33,7 @@
     "test:lean-edit": "node test/leanEdit.mjs",
     "test:models": "node test/modelPicker.mjs",
     "test:all-types": "node test/graphAllTypes.mjs && node test/classSkeleton.mjs",
-    "test:from-editor": "node test/followEditor.mjs && node test/codeFromEditor.mjs && node test/codeViews.mjs && node test/codeSix.mjs && node test/callGraph.mjs",
+    "test:from-editor": "node test/followEditor.mjs && node test/codeFromEditor.mjs && node test/codeViews.mjs && node test/codeSix.mjs && node test/callGraph.mjs && node test/viewChecks.mjs",
     "test:svg": "node test/svgSource.mjs && node test/svgOpen.mjs",
     "test:html-open": "node test/htmlLinks.mjs && node test/htmlOpen.mjs",
     "test:html-page": "node test/assetPaths.mjs && node test/navDiagram.mjs && node test/htmlPage.mjs"

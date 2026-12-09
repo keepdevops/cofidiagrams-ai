@@ -82,7 +82,7 @@ await test('Mermaid output, and no direct drawing for other views', () => {
   assert.match(out, /^flowchart TD/);
   assert.match(out, /subgraph Running\["Normal run"\]/);
   assert.match(out, /Net -->\|"streams"\| App/);
-  assert.equal(stateView(BOOT, 'class', 'plantuml'), null);
+  for (const key of ['class', 'er', 'usecase']) assert.equal(stateView(BOOT, key, 'plantuml'), null);
 });
 
 const URL = process.env.SMOKE_URL || 'http://localhost:5180/';
@@ -143,9 +143,9 @@ await test('another view is an agent draft, marked unchecked', async () => {
   await status.filter({ hasText: 'Unchecked draft' }).waitFor();
   assert.equal(await status.getAttribute('data-kind'), 'warn');
   assert.match(await status.evaluate((el) => getComputedStyle(el, '::before').content), /▲/);
-  assert.match(sent.description, /Net --> App : streams/);
+  assert.match(sent.description, /"Network up" leads to .* when: streams/);
   assert.equal(sent.type, 'class');
-  await pick('Sequence'); // a different view must not show the old answer
+  await pick('ER'); // a different view must not show the old answer
   assert.equal((await output()).trim(), '');
   await shot('view-draft');
   await page.unroute('**/api/generate');
