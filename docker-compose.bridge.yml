@@ -21,6 +21,10 @@ services:
   llm-preset:
     image: plantuml-editor-bridge-jar:local
 
+  # The jar in the bridge draws: never start (or require) the render image.
+  render:
+    profiles: ["render-server"]
+
   frontend:
     environment:
       # Preview: nginx /plantuml -> the jar's picoweb in the bridge container.

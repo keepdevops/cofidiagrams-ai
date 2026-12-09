@@ -1,15 +1,15 @@
 # Air-gapped PlantUML + Mermaid editor.
 #
-#   Core (always):     frontend (nginx) + bridge (diagram-agent)
-#   Profile render-server: a PlantUML render service (plantuml-server or kroki)
+#   Core (always):     frontend (nginx) + bridge (diagram-agent) + render
+#                      (plantuml-server or kroki; left out in bridge mode)
 #   Profile llm:           llama.cpp for the built-in agent (Fix / Generate)
 #   Profile matrix-safe:   a matrix-safe backend instead (docker-compose.container-llm.yml)
 #   Profile lean:          the Lean checker ("Check with Lean" in Fix / Convert)
 #
 # Typical offline start:
-#   docker compose --profile render-server up -d
-#   docker compose --profile render-server --profile llm up -d   # + AI features
-#   docker compose --profile render-server --profile lean up -d  # + Lean checking
+#   docker compose up -d
+#   docker compose --profile llm up -d    # + AI features
+#   docker compose --profile lean up -d   # + Lean checking
 #
 # Engine selection (see .env.example) is via RENDER_IMAGE / RENDER_PROXY_PASS /
 # PLANTUML_SERVER so the same file serves both plantuml-server and kroki.
@@ -65,8 +65,9 @@ services:
     # because that mode also runs the JVM picoweb in this container.
     mem_limit: 256m
 
+  # No profile: nginx cannot even start without this name, so a plain
+  # `docker compose up` must bring it. docker-compose.bridge.yml switches it off.
   render:
-    profiles: ["render-server"]
     # Pinned plantuml-server (default) or yuzutech/kroki — see .env.example.
     image: "${RENDER_IMAGE:-plantuml/plantuml-server:jetty-v1.2026.6}"
     expose:
