@@ -4,6 +4,24 @@
 # Rendered by the nginx:alpine entrypoint via envsubst (only RENDER_PROXY_PASS is
 # substituted — see NGINX_ENVSUBST_FILTER in the compose/Dockerfile). nginx runtime
 # variables like $uri are left untouched.
+# A recreated container gets a new address. `resolve` (nginx 1.27.3+) keeps asking
+# Docker's DNS, so the frontend follows without a restart. It also lets nginx
+# start when a service is absent (bridge mode has no `render`).
+resolver 127.0.0.11 valid=5s ipv6=off;
+
+upstream cofi_bridge {  # the diagram-agent API
+    zone cofi_bridge 64k;
+    server bridge:8770 resolve;
+}
+upstream cofi_render {  # server mode: the render service
+    zone cofi_render 64k;
+    server render:8080 resolve;
+}
+upstream cofi_jar {     # bridge mode: picoweb inside the bridge container
+    zone cofi_jar 64k;
+    server bridge:8080 resolve;
+}
+
 server {
     listen 80;
     server_name _;
@@ -32,7 +50,7 @@ server {
     # Lean AI fix: up to LEAN_FIX iterations of a whole-file model rewrite + a Lean
     # check each, far longer than a diagram fix on a local model.
     location = /api/lean/fix {
-        proxy_pass http://bridge:8770;
+        proxy_pass http://cofi_bridge;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_read_timeout 600s;
@@ -40,7 +58,7 @@ server {
 
     # Diagram -> code: compiles, runs and asks Lean in one request.
     location = /api/code {
-        proxy_pass http://bridge:8770;
+        proxy_pass http://cofi_bridge;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_read_timeout 300s;
@@ -48,14 +66,14 @@ server {
 
     # Diagram-agent bridge (Fix / Generate / Convert / health). Full path preserved.
     location /api/ {
-        proxy_pass http://bridge:8770;
+        proxy_pass http://cofi_bridge;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_read_timeout 120s;
     }
 
     # PlantUML render service. RENDER_PROXY_PASS encodes the engine difference:
-    #   plantuml-server -> http://render:8080/   (trailing slash strips /plantuml/)
+    #   plantuml-server -> http://cofi_render/   (trailing slash strips /plantuml/)
     #   kroki           -> http://render:8000     (keeps /plantuml/svg/...)
     location /plantuml/ {
         proxy_pass ${RENDER_PROXY_PASS};

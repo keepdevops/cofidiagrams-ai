@@ -24,8 +24,8 @@ services:
       - "${WEB_PORT:-8088}:80"
     environment:
       # How nginx reaches the render service (engine-specific path handling):
-      #   plantuml-server -> http://render:8080/   kroki -> http://render:8000
-      RENDER_PROXY_PASS: "${RENDER_PROXY_PASS:-http://render:8080/}"
+      #   plantuml-server -> http://cofi_render/   kroki -> http://render:8000
+      RENDER_PROXY_PASS: "${RENDER_PROXY_PASS:-http://cofi_render/}"
     depends_on:
       - bridge
     restart: unless-stopped

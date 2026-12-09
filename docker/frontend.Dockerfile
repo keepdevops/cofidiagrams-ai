@@ -22,7 +22,7 @@ FROM nginx:alpine
 
 # envsubst only touches RENDER_PROXY_PASS; nginx's own $uri/$host stay intact.
 ENV NGINX_ENVSUBST_FILTER=RENDER_PROXY_PASS \
-    RENDER_PROXY_PASS=http://render:8080/
+    RENDER_PROXY_PASS=http://cofi_render/
 
 COPY docker/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html

@@ -28,4 +28,4 @@ services:
   frontend:
     environment:
       # Preview: nginx /plantuml -> the jar's picoweb in the bridge container.
-      RENDER_PROXY_PASS: "http://bridge:8080/"
+      RENDER_PROXY_PASS: "http://cofi_jar/"

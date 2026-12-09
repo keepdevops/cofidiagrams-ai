@@ -81,7 +81,8 @@ cp docker-compose.yml "$DEST/"
 cp docker-compose.airgap.yml "$DEST/"
 if [ -f .env ]; then cp .env "$DEST/.env"; else cp .env.example "$DEST/.env"; fi
 if [ -n "$LLM" ]; then  # the loaded image is known by this tag, not by its digest
-  grep -v '^LLAMA_IMAGE=' "$DEST/.env" > "$DEST/.env.new" || true
+  # A LLAMA_URL for this machine's own model server would bypass the bundled one.
+  grep -vE '^(LLAMA_IMAGE|LLAMA_URL)=' "$DEST/.env" > "$DEST/.env.new" || true
   printf '\nLLAMA_IMAGE=plantuml-editor-llm:local\n' >> "$DEST/.env.new"
   mv "$DEST/.env.new" "$DEST/.env"
 fi
