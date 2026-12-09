@@ -44,3 +44,8 @@ scripts/.pids/
 
 # ---- Nested repo (its own .git; not a submodule here) ----
 AI-Diagram-converter/
+
+# ---- Local tool output and installed skills ----
+# (.claude/skills/verify is already tracked, so it stays tracked.)
+.claude/skills/
+.playwright-mcp/
