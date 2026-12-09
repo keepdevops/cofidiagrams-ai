@@ -44,7 +44,7 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$RENDER_NAME" 2>/dev/null)" = "t
 else
   docker rm -f "$RENDER_NAME" >/dev/null 2>&1 || true
   log "Starting local PlantUML renderer ($RENDER_IMAGE) on $RENDER_URL ..."
-  docker run -d --name "$RENDER_NAME" -p "127.0.0.1:${RENDER_PORT}:8080" "$RENDER_IMAGE" >/dev/null \
+  docker run -d --restart unless-stopped --name "$RENDER_NAME" -p "127.0.0.1:${RENDER_PORT}:8080" "$RENDER_IMAGE" >/dev/null \
     || die "Could not start renderer. Pull the image on a connected machine (docker pull $RENDER_IMAGE) or load it from a tarball (docker/save-images.sh)."
 fi
 
