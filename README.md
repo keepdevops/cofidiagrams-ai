@@ -78,6 +78,22 @@ to run **fully air-gapped** with Docker.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.
 
+## Screenshots
+
+Fix / Convert, **State → Lean 4**, on a Mermaid `stateDiagram-v2`.
+
+**Convert to Lean** — suggested fixes for a dead end and a missing way back:
+
+![Mermaid state diagram converted to Lean 4, with suggested fixes for no_dead_ends and recovers](docs/screenshots/v1-mermaid-lean.png)
+
+**Fix with AI ✦** — after applying the recover arrow, the model repairs the Lean until every theorem is proved:
+
+![Lean theorems proved after Fix with AI](docs/screenshots/v2-fixed-by-ai.png)
+
+**Failed fix stays loud** — a draft that would change a theorem statement is rejected; the file is left as it was:
+
+![Lean fix rejected because it changed a theorem statement; file unchanged](docs/screenshots/v3-after-tab-trip.png)
+
 ## Architecture
 
 ```
@@ -155,6 +171,7 @@ the frontend build + UI tests (`.github/workflows/frontend.yml`).
 - `diagram_agent/` — stdlib Python HTTP bridge + validators; `engine/` is the built-in agent.
 - `docker/`, `docker-compose*.yml` — air-gapped container stack ([DEPLOY.md](DEPLOY.md)).
 - `scripts/` — start/stop + Docker wrappers + tests ([README](scripts/README.md)).
+- `docs/screenshots/` — README screenshots of Fix / Convert and Lean.
 - `LICENSE`, `NOTICE` — Apache License 2.0 and third-party notices.
 
 ## License
