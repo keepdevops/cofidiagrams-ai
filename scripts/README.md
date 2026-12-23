@@ -1,6 +1,6 @@
 # scripts/
 
-Start, stop, and check the PlantUML editor stack **for local host-process dev**.
+Start, stop, and check the cofidiagrams stack **for local host-process dev**.
 
 ```
 llama-server (:8790, local models)  ←  diagram-agent bridge (:8770)  ←  web (:5180)
@@ -14,7 +14,7 @@ llama-server (:8790, local models)  ←  diagram-agent bridge (:8770)  ←  web 
 
 Thin wrappers over Docker Compose so you don't memorize the `--profile` / `-f` flags.
 `MODE` is `server` (external render container) or `bridge` (jar inside the bridge,
-no external image). `--llm` adds the matrix-safe backend for Fix/Generate; `--lean`
+no external image). `--llm` adds the local model for Fix/Generate; `--lean`
 adds the Lean checker for Check with Lean.
 
 | Script | What it does |

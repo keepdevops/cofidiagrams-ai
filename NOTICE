@@ -1,0 +1,15 @@
+cofidiagrams
+Copyright 2026 Coficube
+
+This product includes software developed by Coficube.
+
+The cofidiagrams source in this repository is licensed under the Apache License,
+Version 2.0. See LICENSE.
+
+Third-party components distributed with this repository keep their own licenses:
+
+- plantuml.jar (PlantUML 1.2026.6) — PlantUML is multi-licensed (GPL by default;
+  Apache, MIT, LGPL, EPL, and BSD builds are also published). See
+  https://plantuml.com/download and the license files inside the jar.
+- Frontend packages under web-react/ (React, CodeMirror, Mermaid, and others) —
+  see web-react/package-lock.json for each package's license.

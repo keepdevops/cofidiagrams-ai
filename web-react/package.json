@@ -3,7 +3,8 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "React + CodeMirror6 PlantUML editor wired to the cofiswarmdev / matrix-safe swarm.",
+  "description": "React + CodeMirror6 PlantUML and Mermaid editor (cofidiagrams).",
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

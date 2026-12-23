@@ -1,8 +1,9 @@
-# PlantUML + Mermaid Editor
+# cofidiagrams
 
-A browser-based diagram editor for **PlantUML** and **Mermaid**, with a live
-preview, AI-assisted Fix / Generate / Convert (by its own agent running a **local model**),
-and a visual **Designer** canvas — packaged to run **fully air-gapped** with Docker.
+**cofidiagrams** (by Coficube) is a browser-based diagram editor for **PlantUML**
+and **Mermaid**, with a live preview, AI-assisted Fix / Generate / Convert (by its
+own agent running a **local model**), and a visual **Designer** canvas — packaged
+to run **fully air-gapped** with Docker.
 
 > New here? Open the app and click the **?** (Help) button in the top-right for
 > an in-app quick reference to every view, action, and shortcut.
@@ -10,7 +11,8 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
 ## Features
 
 - **Editor + live preview** — CodeMirror6 with PlantUML (server-rendered) and
-  Mermaid (client-side) preview.
+  Mermaid (client-side) preview. Render failures show in the preview pane
+  as a PlantUML error SVG or a loud error.
 - **AI ✦** — Fix broken diagrams, Generate from a description, and Convert pasted
   JSON/YAML/Markdown, driven by a local model through the diagram-agent bridge.
   Pick any of your models in ⚙ Settings.
@@ -68,6 +70,11 @@ and a visual **Designer** canvas — packaged to run **fully air-gapped** with D
   Meaning of conditions, actions and unlabeled arrows:
   [design](docs/superpowers/specs/2026-12-07-diagram-to-code-design.md).
 - **Graph** and **Code** views — interactive graph editing and code→diagram.
+- **Matrix** — frames a separately started matrix-safe UI when you use that engine.
+- **Print, layout, theme** — print the diagram, switch vertical/horizontal layout,
+  and one light/dark switch for the app and drawings (color-safe).
+- **Read pictures back** — File ▸ Open on an SVG or a saved HTML page restores the
+  diagram source.
 - **Air-gapped Docker** — selectable PlantUML renderer (`server` or `bridge`),
   optional self-contained LLM; no runtime internet required.
 
@@ -148,3 +155,29 @@ the frontend build + UI tests (`.github/workflows/frontend.yml`).
 - `diagram_agent/` — stdlib Python HTTP bridge + validators; `engine/` is the built-in agent.
 - `docker/`, `docker-compose*.yml` — air-gapped container stack ([DEPLOY.md](DEPLOY.md)).
 - `scripts/` — start/stop + Docker wrappers + tests ([README](scripts/README.md)).
+- `LICENSE`, `NOTICE` — Apache License 2.0 and third-party notices.
+
+## License
+
+Copyright 2026 Coficube.
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and
+[NOTICE](NOTICE).
+
+```
+Copyright 2026 Coficube
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
+`plantuml.jar` and the frontend packages keep their own licenses; see [NOTICE](NOTICE).
