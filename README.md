@@ -1,4 +1,4 @@
-# PlantUML + Mermaid Editor
+# Cofidiagrams
 
 A browser-based diagram editor for **PlantUML** and **Mermaid**, with a live
 preview, AI-assisted Fix / Generate / Convert (via a local **matrix-safe** LLM),
