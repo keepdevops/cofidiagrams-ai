@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Cofidiagrams product page for GitHub Pages (docs/ on the default branch).
+    Copy is limited to what README.md and the repo actually describe.
+  -->
+  <title>Cofidiagrams | PlantUML and Mermaid with a local LLM</title>
+  <meta name="description" content="Create, edit, and fix PlantUML and Mermaid diagrams with a local language model, including in air-gapped environments.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#07090c">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://keepdevops.github.io/cofidiagrams-ai/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:site_name" content="Cofidiagrams">
+  <meta property="og:title" content="Cofidiagrams">
+  <meta property="og:description" content="Create, edit, and fix PlantUML and Mermaid diagrams with a local language model, including in air-gapped environments.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://keepdevops.github.io/cofidiagrams-ai/">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Cofidiagrams">
+  <meta name="twitter:description" content="Create, edit, and fix PlantUML and Mermaid diagrams with a local language model, including in air-gapped environments.">
+  <link rel="preload" href="fonts/inter-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Cofidiagrams",
+    "applicationCategory": "DeveloperApplication",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "isAccessibleForFree": true,
+    "url": "https://keepdevops.github.io/cofidiagrams-ai/",
+    "codeRepository": "https://github.com/keepdevops/cofidiagrams-ai",
+    "description": "Create, edit, and fix PlantUML and Mermaid diagrams with a local language model, including in air-gapped environments.",
+    "author": {
+      "@type": "Organization",
+      "name": "Coficube LLC"
+    },
+    "creator": {
+      "@type": "Person",
+      "name": "Bret Kuhne"
+    }
+  }
+  </script>
+</head>
+<body id="top">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="#top">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#10161c"/>
+          <rect x="5" y="6" width="10" height="7" rx="2" fill="none" stroke="#00ccff" stroke-width="1.4"/>
+          <rect x="17" y="6" width="10" height="7" rx="2" fill="none" stroke="#00ff9d" stroke-width="1.4"/>
+          <rect x="11" y="19" width="10" height="7" rx="2" fill="none" stroke="#00ccff" stroke-width="1.4"/>
+          <path d="M10 13v3.5c0 1 0.8 1.5 1.5 1.5H14" stroke="#00ccff" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+          <path d="M22 13v3.5c0 1 -0.8 1.5 -1.5 1.5H18" stroke="#00ff9d" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-text">Cofidiagrams</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#demo">Demo</a>
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#start">Quick start</a>
+        <a href="#related">Related</a>
+      </nav>
+      <a class="btn btn-small" href="https://github.com/keepdevops/cofidiagrams-ai">GitHub</a>
+    </div>
+  </header>
+
+  <main id="content">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker">Open source · Apache 2.0 · PlantUML · Mermaid · Local LLM</p>
+          <h1 id="hero-title">Cofidiagrams</h1>
+          <p class="lede">Create, edit, and fix PlantUML and Mermaid diagrams with a local language model, including in air-gapped environments.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#start">Install</a>
+            <a class="btn btn-ghost" href="https://github.com/keepdevops/cofidiagrams-ai/releases">Releases</a>
+          </div>
+          <ul class="facts" aria-label="Product highlights">
+            <li>PlantUML + Mermaid</li>
+            <li>Live preview</li>
+            <li>Local AI assist</li>
+            <li>Docker air-gap</li>
+          </ul>
+          <p class="fine">Open source under Apache License 2.0. Copyright 2026 Bret Kuhne, Coficube LLC. A browser-based editor with Designer, Graph, and Code views.</p>
+        </div>
+
+        <figure class="stage" aria-labelledby="preview-title">
+          <div class="stage-top">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="stage-name">Editor + bridge</span>
+            <span class="approx">Approximate</span>
+          </div>
+          <svg class="diagram-preview" viewBox="0 0 420 320" role="img" aria-labelledby="preview-title preview-desc">
+            <title id="preview-title">Approximate architecture of Cofidiagrams</title>
+            <desc id="preview-desc">The React editor talks to a diagram-agent bridge, which can call a local matrix-safe LLM for Fix and Generate. PlantUML renders through a server or in-bridge jar. Mermaid preview runs in the browser from web-react.</desc>
+
+            <rect class="box box-hot beat-0" x="24" y="28" width="160" height="56" rx="10"/>
+            <text x="104" y="52" text-anchor="middle">web-react</text>
+            <text class="mono" x="104" y="70" text-anchor="middle">editor + preview</text>
+
+            <rect class="box box-hot beat-1" x="236" y="28" width="160" height="56" rx="10"/>
+            <text x="316" y="52" text-anchor="middle">diagram_agent</text>
+            <text class="mono" x="316" y="70" text-anchor="middle">bridge :8770</text>
+
+            <path class="arrow" d="M184 56 H236"/>
+            <path class="flow beat-0" d="M184 56 H236"/>
+            <text class="mono" x="210" y="48" text-anchor="middle">/api</text>
+
+            <rect class="box box-hot beat-2" x="236" y="140" width="160" height="56" rx="10"/>
+            <text x="316" y="164" text-anchor="middle">matrix-safe LLM</text>
+            <text class="mono" x="316" y="182" text-anchor="middle">Fix / Generate</text>
+
+            <path class="arrow" d="M316 84 V140"/>
+            <path class="flow beat-1" d="M316 84 V140"/>
+
+            <rect class="box box-hot beat-3" x="24" y="140" width="160" height="56" rx="10"/>
+            <text x="104" y="164" text-anchor="middle">PlantUML</text>
+            <text class="mono" x="104" y="182" text-anchor="middle">server or bridge jar</text>
+
+            <path class="arrow" d="M104 84 V140"/>
+            <path class="flow beat-2" d="M104 84 V140"/>
+
+            <rect class="box" x="24" y="240" width="372" height="48" rx="10"/>
+            <text x="210" y="262" text-anchor="middle">Mermaid renders in the browser</text>
+            <text class="mono" x="210" y="278" text-anchor="middle">client-side preview from web-react</text>
+          </svg>
+          <figcaption>Animated stand-in for the editor stack from the README architecture — not a product recording.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    
+    <section class="section" id="demo" aria-labelledby="demo-title">
+      <div class="wrap">
+        <p class="kicker">Demo</p>
+        <h2 id="demo-title">See it in action.</h2>
+        <p class="section-lead">A short narrated walkthrough of cofidiagrams-ai.</p>
+        <figure class="demo-figure">
+          <video controls playsinline preload="metadata" poster="assets/demo-poster.jpg" width="1280" height="720">
+            <source src="assets/demo.mp4" type="video/mp4" />
+            Your browser does not support HTML5 video.
+          </video>
+          <figcaption>The running app turning a prompt into a structured diagram.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <p class="kicker">What it does</p>
+        <h2 id="features-title">Editor, Designer, and local AI in one stack.</h2>
+        <p class="section-lead">Features listed here match the README. No invented capabilities.</p>
+        <div class="card-grid features">
+          <article class="card">
+            <h3>Editor + live preview</h3>
+            <p>CodeMirror6 with PlantUML (server-rendered) and Mermaid (client-side) preview.</p>
+          </article>
+          <article class="card">
+            <h3>AI Fix / Generate</h3>
+            <p>Fix and Generate produce PlantUML through a local matrix-safe model via the diagram-agent bridge. In the Fix/Convert and Code views, Mermaid output comes from converting that PlantUML afterward.</p>
+          </article>
+          <article class="card">
+            <h3>Fix / Convert view</h3>
+            <p>Deterministic PlantUML ↔ Mermaid format and diagram-type conversion without a model. Markdown and prose use the local model to generate a diagram.</p>
+          </article>
+          <article class="card">
+            <h3>Designer canvas</h3>
+            <p>Drag shapes onto a canvas, connect and style them, group nodes into containers, undo/redo, then Apply to the editor as PlantUML or Mermaid.</p>
+          </article>
+          <article class="card">
+            <h3>Graph and Code views</h3>
+            <p>Interactive graph editing and code→diagram. Code Generate produces PlantUML via the model; choose Mermaid to convert that result afterward.</p>
+          </article>
+          <article class="card">
+            <h3>Air-gapped Docker</h3>
+            <p>Selectable PlantUML renderer (<code>server</code> or <code>bridge</code>), optional LLM, and no runtime internet required when the stack is locked down for air-gap.</p>
+          </article>
+          <article class="card">
+            <h3>In-app help</h3>
+            <p>Open the app and click the <strong>?</strong> (Help) button in the top-right for a quick reference to every view, action, and shortcut.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <p class="kicker">How it works</p>
+        <h2 id="how-title">A React UI, a Python bridge, and a local model.</h2>
+        <p class="section-lead">From the README architecture: the frontend talks to the diagram-agent bridge for AI actions, PlantUML uses a selectable renderer, and Mermaid stays in the browser.</p>
+        <ol class="flow-steps">
+          <li>
+            <span class="step-num" aria-hidden="true">01</span>
+            <div>
+              <h3>web-react</h3>
+              <p>React/Vite UI with the editor, Designer, Graph, Code, and Fix/Convert views. Preview encoding and rendering start here; Mermaid preview stays in the browser.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num" aria-hidden="true">02</span>
+            <div>
+              <h3>diagram_agent bridge (:8770)</h3>
+              <p>A stdlib Python HTTP bridge with validators and an LLM client. Fix and Generate go through this service and produce PlantUML.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num" aria-hidden="true">03</span>
+            <div>
+              <h3>matrix-safe LLM (:8765)</h3>
+              <p>A separate project. Model weights are not included in this repo. Without it, the editor still loads and previews; Fix / Generate return a loud <code>502</code>.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num" aria-hidden="true">04</span>
+            <div>
+              <h3>PlantUML renderer</h3>
+              <p>Either an external render container (<code>server</code>) or the committed <code>plantuml.jar</code> inside the bridge (<code>bridge</code>). The bridge also uses it to validate AI output. The jar keeps its own GPL-3.0 license (not covered by this repo's Apache 2.0).</p>
+            </div>
+          </li>
+        </ol>
+        <p class="section-note">Air-gapped install and host requirements are documented in <a href="https://github.com/keepdevops/cofidiagrams-ai/blob/main/INSTALL.md">INSTALL.md</a>.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="start" aria-labelledby="start-title">
+      <div class="wrap start-grid">
+        <div>
+          <p class="kicker">Quick start</p>
+          <h2 id="start-title">Install from GitHub Releases, then start with Docker.</h2>
+          <p class="section-lead">Source is private. This site is the public install face. The installer downloads the air-gap bridge bundle.</p>
+
+          <h3>Install</h3>
+          <div class="code-block" tabindex="0">
+            <pre><code><span class="comment"># download latest release, verify checksum, link helpers</span>
+curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash
+
+<span class="comment"># preview without writing files</span>
+curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --dry-run</code></pre>
+          </div>
+
+          <h3>Run</h3>
+          <div class="code-block" tabindex="0">
+            <pre><code><span class="comment"># loads images once, starts Compose, opens http://localhost:8088/</span>
+cofidiagrams-up
+
+<span class="comment"># tear down</span>
+cofidiagrams-down</code></pre>
+          </div>
+          <p class="fine">Override the published port with <code>WEB_PORT=9000 cofidiagrams-up</code>. Optional matrix-safe on <code>:8765</code> enables Fix / Generate; weights are never baked into images. Without it, the editor still loads and previews; Fix / Generate return HTTP 502.</p>
+
+          <p class="fine" style="margin-top: 1.2rem;">Full steps: <a href="https://github.com/keepdevops/cofidiagrams-ai/blob/main/INSTALL.md">INSTALL.md</a>. Releases: <a href="https://github.com/keepdevops/cofidiagrams-ai/releases">GitHub Releases</a>.</p>
+          <p style="margin-top: 1rem;"><a class="btn btn-primary" href="https://github.com/keepdevops/cofidiagrams-ai">Open the repository</a></p>
+        </div>
+        <div class="card platform-card">
+          <h3>Requirements</h3>
+          <ul>
+            <li>Docker Engine + Compose v2 (Linux or macOS hosts)</li>
+            <li>Published images are <code>linux/amd64</code> air-gap bridge bundles</li>
+            <li>matrix-safe (separate project) on <code>:8765</code> for Fix / Generate; weights not included</li>
+            <li>PlantUML renders via the in-bridge jar (GPL-3.0); Mermaid stays in the browser</li>
+            <li>No runtime internet required once images are loaded</li>
+            <li>Ensure <code>~/.local/bin</code> is on your <code>PATH</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="related" aria-labelledby="related-title">
+      <div class="wrap related-grid">
+        <div>
+          <p class="kicker">Coficube products</p>
+          <h2 id="related-title">Part of the same local-first family.</h2>
+          <p class="section-lead">Cofidiagrams focuses on diagrams with a local model. Cofiswarm Desktop is the multi-agent workbench for local LLMs on your machine.</p>
+        </div>
+        <a class="card related-card" href="https://keepdevops.github.io/cofiswarm-desktop/">
+          <h3>Cofiswarm Desktop</h3>
+          <p>A private AI dev team that runs on your own machine — specialized agents, local models, no cloud account required for inference after weights are on disk.</p>
+          <p class="link-hint">keepdevops.github.io/cofiswarm-desktop →</p>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <p class="brand-text">Cofidiagrams</p>
+        <p>Built by Bret Kuhne, Coficube LLC</p>
+        <p class="fine">Copyright 2026 Bret Kuhne, Coficube LLC · Open source (Apache 2.0)</p>
+        <p class="fine">Bundled <code>plantuml.jar</code> remains under GPL-3.0 (not covered by Apache 2.0).</p>
+      </div>
+      <ul>
+        <li><a href="https://github.com/keepdevops/cofidiagrams-ai/blob/main/LICENSE">Apache License 2.0</a></li>
+        <li><a href="https://github.com/keepdevops/cofidiagrams-ai">GitHub</a></li>
+        <li><a href="https://github.com/keepdevops/cofidiagrams-ai/blob/main/README.md">README</a></li>
+        <li><a href="https://github.com/keepdevops/cofidiagrams-ai/blob/main/INSTALL.md">INSTALL.md</a></li>
+        <li><a href="https://github.com/keepdevops/cofidiagrams-ai/releases">Releases</a></li>
+        <li><a href="https://keepdevops.github.io/cofiswarm-desktop/">Cofiswarm Desktop</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
