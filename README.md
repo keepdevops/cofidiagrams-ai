@@ -12,40 +12,34 @@ Product site: [https://keepdevops.github.io/cofidiagrams-ai/](https://keepdevops
 curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash
 ```
 
-Or from a clone:
+Non-interactive (auto-confirm Docker / Homebrew installs):
 
 ```bash
-./install.sh
-./install.sh --dry-run
-./install.sh --version 1.0.0
-./install.sh --uninstall
+curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --yes
 ```
 
-The installer downloads `cofidiagrams-ai-<version>-airgap-bridge.tar.gz` plus `SHA256SUMS` from [`keepdevops/cofidiagrams-ai` Releases](https://github.com/keepdevops/cofidiagrams-ai/releases) (tag `v<version>`), verifies the checksum, unpacks into `~/.cofidiagrams-ai/<version>/`, points `~/.cofidiagrams-ai/current` at it, and symlinks:
-
-| Symlink | Target |
-|---------|--------|
-| `~/.local/bin/cofidiagrams-up` | `~/.cofidiagrams-ai/current/bin/cofidiagrams-up` |
-| `~/.local/bin/cofidiagrams-down` | `~/.cofidiagrams-ai/current/bin/cofidiagrams-down` |
-
-Then start the stack (Docker Engine + Compose v2 required):
+One command detects the host, installs missing prerequisites (Docker Engine + Compose on Linux, or Homebrew + Colima / Docker Desktop on macOS), downloads the arch-matched release bundle, verifies `SHA256SUMS`, loads images, starts Compose, waits for the editor on port **8088**, and prints the URL.
 
 ```bash
-cofidiagrams-up
-# open http://localhost:8088/
-cofidiagrams-down
+# pin a release
+curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --version 1.1.0 --yes
+
+# stop and remove the install
+curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --uninstall --yes
 ```
 
-Override the published port with `WEB_PORT=9000 cofidiagrams-up`. See [INSTALL.md](INSTALL.md) for details.
+After install: `cofidiagrams-up` / `cofidiagrams-down` (symlinked into `~/.local/bin`). Re-running the installer upgrades in place.
+
+Details: [INSTALL.md](INSTALL.md). Releases: [GitHub Releases](https://github.com/keepdevops/cofidiagrams-ai/releases).
 
 ## System requirements
 
-- **Docker Engine** and **Compose v2** on the host
-- **Supported hosts:** Linux or macOS with Docker (published images are `linux/amd64`)
-- Optional: a running **matrix-safe** LLM for Fix / Generate (weights are not shipped). Without it, the editor still loads and previews; Fix / Generate return HTTP 502
-- Ensure `~/.local/bin` is on your `PATH`
+The installer installs what it can. After a successful run you need:
 
-Windows is not documented as an install target in this project's build setup.
+- **Docker Engine + Compose v2** (installed by the script on Linux; Colima or Docker Desktop on macOS)
+- **Supported hosts:** Linux x86_64, Linux arm64, macOS arm64, macOS x86_64
+- **Release images:** `linux/amd64` and `linux/arm64` air-gap bridge bundles
+- Optional: a running **matrix-safe** LLM for Fix / Generate (weights are not shipped). Without it, the editor loads and previews; Fix / Generate return HTTP 502
 
 ## License
 

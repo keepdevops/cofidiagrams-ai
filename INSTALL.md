@@ -1,94 +1,86 @@
 # Install Cofidiagrams
 
-This repository publishes a **Docker air-gap bridge** bundle. Containers are the supported install path from the original build setup (`scripts/docker-up.sh bridge`, `scripts/airgap-bundle.sh bridge`).
-
-## One-line install
+## One-liner
 
 ```bash
 curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash
 ```
 
-Preview without writing files:
+With auto-confirm for package manager / Docker installs:
 
 ```bash
-curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --dry-run
+curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --yes
 ```
 
-Pin a version:
-
-```bash
-curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --version 1.0.0
-# or
-COFIDIAGRAMS_VERSION=1.0.0 bash install.sh
-```
+That single command ends with a running editor at http://127.0.0.1:8088/.
 
 ## What the installer does
 
-1. Detects a Docker-capable host on **Linux** or **macOS** (refuses other OS names from `uname`).
-2. Resolves the latest (or pinned) GitHub Release on `keepdevops/cofidiagrams-ai` with tag `v<version>`.
-3. Downloads:
-   - `cofidiagrams-ai-<version>-airgap-bridge.tar.gz`
-   - `SHA256SUMS`
-4. Verifies the archive checksum (`sha256sum`, or `shasum -a 256` on macOS).
-5. Unpacks into `~/.cofidiagrams-ai/<version>/` (override with `COFIDIAGRAMS_HOME`).
-6. Points `~/.cofidiagrams-ai/current` at that version.
-7. Symlinks `cofidiagrams-up` and `cofidiagrams-down` into `~/.local/bin` (override with `BIN_DIR`).
+1. Detects OS and arch: Linux x86_64 / arm64, macOS arm64 / x86_64.
+2. Ensures `curl` and `tar` (installs via apt/dnf/yum on Linux when missing).
+3. Ensures Docker:
+   - **Linux:** Docker Engine + Compose v2 via get.docker.com (asks once before sudo, or use `--yes`). Starts the Docker service and adds the user to the `docker` group, or falls back to `sudo docker`.
+   - **macOS:** Uses an existing Docker Desktop if `docker` already works. Otherwise installs Homebrew (with confirmation), then `docker`, `docker-compose`, and `colima`, and starts Colima.
+4. Resolves the latest (or `--version`-pinned) GitHub Release on `keepdevops/cofidiagrams-ai`.
+5. Downloads the arch-matched asset and `SHA256SUMS`:
+   - `cofidiagrams-ai-<version>-linux-amd64-airgap-bridge.tar.gz`
+   - `cofidiagrams-ai-<version>-linux-arm64-airgap-bridge.tar.gz`
+6. Verifies the checksum, unpacks into `~/.cofidiagrams-ai/<version>/`, points `current` at it, and links `cofidiagrams-up` / `cofidiagrams-down` into `~/.local/bin`.
+7. Writes a small `docker-compose.install.yml` overlay (publishes the bridge on host ports 8770/8080 and points the frontend at `bridge:host-gateway` so `/api` and `/plantuml` work even when Compose project networks are unreliable), runs `docker load`, `docker compose up -d`, waits until the editor on port 8088 returns HTTP 200 (and `/api/health` when ready), then prints (and tries to open) the URL.
 
-If no Release exists yet, the installer exits with a clear error.
+Re-running upgrades in place (new version dir, reload images, compose up again).
+
+### Flags
+
+| Flag | Meaning |
+|------|---------|
+| `--yes` | Non-interactive; auto-confirm sudo / Homebrew installs |
+| `--version <tag>` | Pin a release (`1.1.0` or `v1.1.0`) |
+| `--version` | Print the installer script version |
+| `--uninstall` | Compose down, remove `~/.cofidiagrams-ai` and helper symlinks |
+
+### Environment
+
+| Variable | Default |
+|----------|---------|
+| `COFIDIAGRAMS_REPO` | `keepdevops/cofidiagrams-ai` |
+| `COFIDIAGRAMS_VERSION` | unset (latest) |
+| `COFIDIAGRAMS_HOME` | `~/.cofidiagrams-ai` |
+| `BIN_DIR` | `~/.local/bin` |
+| `WEB_PORT` | `8088` |
+
+## Supported platforms
+
+| Host | Bundle used |
+|------|-------------|
+| Linux x86_64 | `linux-amd64` |
+| Linux arm64 | `linux-arm64` |
+| macOS arm64 | `linux-arm64` (Colima / Docker Desktop) |
+| macOS x86_64 | `linux-amd64` |
+
+If no bundle exists for the arch, the installer prints a clear error and exits (it does not fail silently).
 
 ## After install
 
 ```bash
-cofidiagrams-up
-# Editor: http://localhost:8088/
-# Health: http://localhost:8088/api/health
+cofidiagrams-up      # already started by install.sh; use to restart
 cofidiagrams-down
 ```
 
-Port override:
-
-```bash
-WEB_PORT=9000 cofidiagrams-up
-```
-
-The bundle includes:
-
-- `images.tar` — `linux/amd64` images: frontend (nginx SPA) and bridge with in-container `plantuml.jar` (picoweb + Graphviz)
-- Compose files with the air-gap egress lockdown overlay (`internal: true` network for content services)
-- `.env` tunables such as `WEB_PORT`
-
-`run.sh` loads the images once, then starts Compose. No application source tree is required on the host.
-
-## System requirements
-
-| Requirement | Notes |
-|-------------|--------|
-| Docker Engine + Compose v2 | Required. The installer checks `docker` and `docker compose`. |
-| Linux or macOS | Documented hosts. Images are `linux/amd64` (Docker Desktop on Apple Silicon can run them). |
-| curl, tar | Required by the installer |
-| sha256sum or shasum | Checksum verification |
-| matrix-safe (optional) | Separate project on `:8765` for Fix / Generate. Weights are never baked into images. |
-
-### Not shipped in this release
-
-- **server** render mode (external `plantuml/plantuml-server` or Kroki image)
-- In-container **LLM** profile (`matrix-safe` image + `MODEL_DIR` weights)
-- Host-process / Vite local-dev scripts from the private source tree
-
-Those paths exist in the private source build setup. This public install ships the self-contained **bridge** air-gap bundle only.
+Port override: `WEB_PORT=9000 curl -fsSL … | bash -s -- --yes` or `WEB_PORT=9000 cofidiagrams-up`.
 
 ## Uninstall
 
 ```bash
-curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --uninstall
+curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --uninstall --yes
 ```
 
-Removes the `~/.local/bin` symlinks and `~/.cofidiagrams-ai`. It does not remove Docker images already loaded on the host (`plantuml-editor-frontend:local`, `plantuml-editor-bridge-jar:local`).
+Does not remove Docker itself or already-loaded `plantuml-editor-*` images.
 
 ## Releases
 
-Assets: [https://github.com/keepdevops/cofidiagrams-ai/releases](https://github.com/keepdevops/cofidiagrams-ai/releases)
+https://github.com/keepdevops/cofidiagrams-ai/releases
 
 ## License notes
 
-Apache License 2.0 for this project's materials. The PlantUML jar inside the bridge image remains GPL-3.0. See [LICENSE](LICENSE) and the product site.
+Apache License 2.0 for this project's materials. The PlantUML jar inside the bridge image remains GPL-3.0. See [LICENSE](LICENSE).
