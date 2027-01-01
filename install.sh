@@ -195,11 +195,15 @@ Supported release bundles: linux/amd64 and linux/arm64
   PLATFORM_LABEL="${OS_FAMILY}-${HOST_ARCH}"
 }
 
-# Prefer plain docker; fall back to sudo docker when the daemon requires it.
+# Prefer plain docker; on Linux, fall back to sudo docker when the daemon requires it.
+# macOS (Desktop / Colima) does not use sudo docker.
 configure_docker_cmd() {
   DOCKER=(docker)
-  if docker info >/dev/null 2>&1; then
+  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     return 0
+  fi
+  if [ "${OS_FAMILY:-}" = "macos" ]; then
+    return 1
   fi
   if command -v sudo >/dev/null 2>&1 && sudo docker info >/dev/null 2>&1; then
     DOCKER=(sudo docker)
@@ -297,32 +301,61 @@ Or: dockerd logs in /tmp/cofidiagrams-dockerd.log"
   ok "Docker Engine + Compose ready"
 }
 
-ensure_homebrew() {
-  if command -v brew >/dev/null 2>&1; then
-    return 0
-  fi
-  confirm "Homebrew is missing. Install Homebrew now?"
-  need_cmd curl
-  NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  if [ -x /opt/homebrew/bin/brew ]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-  elif [ -x /usr/local/bin/brew ]; then
-    eval "$(/usr/local/bin/brew shellenv)"
-  fi
-  command -v brew >/dev/null 2>&1 || die "Homebrew install finished but 'brew' is not on PATH."
+brew_is_writable() {
+  command -v brew >/dev/null 2>&1 || return 1
+  local prefix
+  prefix="$(brew --prefix 2>/dev/null)" || return 1
+  [ -n "$prefix" ] && [ -w "$prefix" ]
 }
 
-install_docker_macos() {
+macos_docker_missing_message() {
+  cat <<'EOF'
+ERROR: Docker is not available on this Mac, and Homebrew cannot install it
+(the Homebrew prefix is missing or not writable by your user).
+
+Install one of these, then re-run this installer:
+
+  Docker Desktop:  https://www.docker.com/products/docker-desktop/
+  Colima:          https://github.com/abiosoft/colima#installation
+
+If Docker Desktop or Colima is already installed, open/start it so
+`docker` works, then re-run:
+  curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash
+EOF
+}
+
+try_start_existing_macos_docker() {
+  # Reuse tools already on PATH; do not install anything here.
   if configure_docker_cmd && docker_bin compose version >/dev/null 2>&1; then
-    ok "Docker already available (Desktop or Colima)"
     return 0
   fi
 
-  ensure_homebrew
-  confirm "Install Docker CLI + Colima via Homebrew (or use an existing Docker Desktop)?"
+  if command -v colima >/dev/null 2>&1; then
+    info "Starting existing Colima"
+    if colima start; then
+      configure_docker_cmd && docker_bin compose version >/dev/null 2>&1 && return 0
+    fi
+  fi
+
+  # Docker CLI present but daemon down (typical before opening Desktop).
+  if command -v docker >/dev/null 2>&1; then
+    local i=0
+    info "Waiting briefly for an existing Docker daemon (Desktop / Colima)"
+    while [ "$i" -lt 15 ]; do
+      if configure_docker_cmd && docker_bin compose version >/dev/null 2>&1; then
+        return 0
+      fi
+      i=$((i + 1))
+      sleep 1
+    done
+  fi
+  return 1
+}
+
+install_docker_via_writable_brew() {
+  confirm "Install Docker CLI + Colima via Homebrew?"
 
   brew list --versions docker >/dev/null 2>&1 || brew install docker
-  # Compose v2 plugin or standalone
   if ! docker compose version >/dev/null 2>&1; then
     brew list --versions docker-compose >/dev/null 2>&1 || brew install docker-compose
   fi
@@ -332,12 +365,27 @@ install_docker_macos() {
     info "Starting Colima"
     colima start
   fi
+}
 
-  configure_docker_cmd || die "Docker is still unavailable after Colima start.
+install_docker_macos() {
+  if try_start_existing_macos_docker; then
+    ok "Docker already available (Desktop or Colima)"
+    return 0
+  fi
+
+  if brew_is_writable; then
+    install_docker_via_writable_brew
+    configure_docker_cmd || die "Docker is still unavailable after Colima start.
 Open Docker Desktop, or run: colima start"
-  docker_bin compose version >/dev/null 2>&1 || \
-    die "Docker Compose v2 is required (docker compose)."
-  ok "Docker ready on macOS"
+    docker_bin compose version >/dev/null 2>&1 || \
+      die "Docker Compose v2 is required (docker compose)."
+    ok "Docker ready on macOS"
+    return 0
+  fi
+
+  # Homebrew missing or owned by another user: do not run brew install.
+  macos_docker_missing_message >&2
+  exit 1
 }
 
 ensure_prerequisites() {

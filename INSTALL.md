@@ -20,7 +20,7 @@ That single command ends with a running editor at http://127.0.0.1:8088/.
 2. Ensures `curl` and `tar` (installs via apt/dnf/yum on Linux when missing).
 3. Ensures Docker:
    - **Linux:** Docker Engine + Compose v2 via get.docker.com (asks once before sudo, or use `--yes`). Starts the Docker service and adds the user to the `docker` group, or falls back to `sudo docker`.
-   - **macOS:** Uses an existing Docker Desktop if `docker` already works. Otherwise installs Homebrew (with confirmation), then `docker`, `docker-compose`, and `colima`, and starts Colima.
+   - **macOS:** Reuses Docker Desktop or Colima when `docker` / `colima` are already on PATH. Only calls Homebrew when `brew --prefix` is writable by your user. If Docker is missing and Homebrew is not writable (common when `/opt/homebrew` belongs to another macOS account), prints install links for Docker Desktop or Colima and exits cleanly.
 4. Resolves the latest (or `--version`-pinned) GitHub Release on `keepdevops/cofidiagrams-ai`.
 5. Downloads the arch-matched asset and `SHA256SUMS`:
    - `cofidiagrams-ai-<version>-linux-amd64-airgap-bridge.tar.gz`

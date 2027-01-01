@@ -18,7 +18,7 @@ Non-interactive (auto-confirm Docker / Homebrew installs):
 curl -fsSL https://keepdevops.github.io/cofidiagrams-ai/install.sh | bash -s -- --yes
 ```
 
-One command detects the host, installs missing prerequisites (Docker Engine + Compose on Linux, or Homebrew + Colima / Docker Desktop on macOS), downloads the arch-matched release bundle, verifies `SHA256SUMS`, loads images, starts Compose, waits for the editor on port **8088**, and prints the URL.
+One command detects the host, installs missing prerequisites (Docker Engine + Compose on Linux; on macOS it reuses Docker Desktop or Colima when present, and only uses Homebrew when the prefix is writable), downloads the arch-matched release bundle, verifies `SHA256SUMS`, loads images, starts Compose, waits for the editor on port **8088**, and prints the URL.
 
 ```bash
 # pin a release
